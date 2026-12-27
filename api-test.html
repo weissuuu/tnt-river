@@ -1,42 +1,163 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TNT-RIVER — API Test</title>
+  <title>TNT-RIVER — Вход</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 30px 16px;
+      background: #101318;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+    .panel {
+      max-width: 380px;
+      margin: 60px auto;
+      padding: 25px;
+      background: #1b2028;
+      border: 1px solid #343c48;
+      border-radius: 12px;
+    }
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      border-radius: 7px;
+      font-size: 15px;
+    }
+    input {
+      color: white;
+      background: #101318;
+      border: 1px solid #454e5c;
+    }
+    button {
+      color: white;
+      background: #315b91;
+      border: 0;
+      cursor: pointer;
+    }
+    #result {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin-top: 18px;
+      color: #b9c9dc;
+    }
+  </style>
 </head>
 <body>
-  <h2>TNT-RIVER — проверка сервера</h2>
-  <button id="test">Проверить соединение</button>
-  <pre id="result">Ожидание...</pre>
+  <div class="panel">
+    <h2>TNT-RIVER</h2>
+    <p>Проверка авторизации</p>
+
+    <input id="characterId" placeholder="ID персонажа"
+           inputmode="numeric">
+    <input id="password" type="password"
+           placeholder="Пароль">
+
+    <button id="login">Войти</button>
+    <button id="check" hidden>Проверить сессию</button>
+    <button id="logout" hidden>Выйти</button>
+
+    <div id="result">Ожидание входа...</div>
+  </div>
 
   <script>
     const API_URL = 'https://tnt-river-api.weissuuu.workers.dev';
 
-    document.getElementById('test').addEventListener('click', async () => {
-      const output = document.getElementById('result');
-      output.textContent = 'Проверяем...';
+    const output = document.getElementById('result');
+    const loginButton = document.getElementById('login');
+    const checkButton = document.getElementById('check');
+    const logoutButton = document.getElementById('logout');
+
+    let sessionToken = null;
+
+    async function api(action, extra = {}) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+          action,
+          ...extra
+        })
+      });
+
+      const result = await response.json();
+
+      if (!result.ok) {
+        throw new Error(result.error || 'Ошибка сервера');
+      }
+
+      return result.data;
+    }
+
+    loginButton.addEventListener('click', async () => {
+      loginButton.disabled = true;
+      output.textContent = 'Выполняется вход...';
 
       try {
-        const response = await fetch(API_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8'
-          },
-          body: JSON.stringify({
-            action: 'invalid_test_connection'
-          })
+        const data = await api('login', {
+          characterId:
+            document.getElementById('characterId').value.trim(),
+          password:
+            document.getElementById('password').value
         });
 
-        const data = await response.text();
+        sessionToken = data.token;
+
+        document.getElementById('password').value = '';
 
         output.textContent =
-          'HTTP: ' + response.status +
-          '\nОтвет сервера:\n' + data;
+          'ВХОД УСПЕШЕН\n\n' +
+          'ID: ' + data.characterId + '\n' +
+          'Имя: ' + data.displayName + '\n' +
+          'Уровень доступа: ' + data.role + '\n' +
+          'Сессия создана успешно.';
+
+        checkButton.hidden = false;
+        logoutButton.hidden = false;
+
+      } catch (error) {
+        output.textContent = 'ОШИБКА ВХОДА:\n' + error.message;
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    checkButton.addEventListener('click', async () => {
+      try {
+        const data = await api('me', {
+          token: sessionToken
+        });
+
+        output.textContent =
+          'СЕССИЯ ДЕЙСТВИТЕЛЬНА\n\n' +
+          JSON.stringify(data, null, 2);
 
       } catch (error) {
         output.textContent =
-          'ОШИБКА СОЕДИНЕНИЯ:\n' + error.message;
+          'ОШИБКА ПРОВЕРКИ СЕССИИ:\n' + error.message;
+      }
+    });
+
+    logoutButton.addEventListener('click', async () => {
+      try {
+        await api('logout', {
+          token: sessionToken
+        });
+
+        sessionToken = null;
+        checkButton.hidden = true;
+        logoutButton.hidden = true;
+        output.textContent = 'Выход выполнен.';
+
+      } catch (error) {
+        output.textContent = 'ОШИБКА ВЫХОДА:\n' + error.message;
       }
     });
   </script>
