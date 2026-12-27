@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TNT-RIVER — API Test</title>
+</head>
+<body>
+  <h2>TNT-RIVER — проверка сервера</h2>
+  <button id="test">Проверить соединение</button>
+  <pre id="result">Ожидание...</pre>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbymP6b3nEVY-XP0vO66P0guDtyk22zxLClaxDYCzXAPwbF_eeHzaYc8kxqj0r0qLkm5QA/exec';
+
+    document.getElementById('test').addEventListener('click', async () => {
+      const output = document.getElementById('result');
+      output.textContent = 'Проверяем...';
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify({
+            action: 'invalid_test_connection'
+          })
+        });
+
+        const data = await response.text();
+
+        output.textContent =
+          'HTTP: ' + response.status +
+          '\nОтвет сервера:\n' + data;
+
+      } catch (error) {
+        output.textContent =
+          'ОШИБКА СОЕДИНЕНИЯ:\n' + error.message;
+      }
+    });
+  </script>
+</body>
+</html>
