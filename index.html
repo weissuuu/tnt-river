@@ -1,0 +1,507 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101318">
+  <title>TNT-RIVER</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #101318;
+      color: #edf0f5;
+      font-family: Arial, sans-serif;
+    }
+
+    button, input { font: inherit; }
+
+    button { cursor: pointer; }
+
+    .hidden { display: none !important; }
+
+    .login-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      padding: 32px;
+      background: #1b2028;
+      border: 1px solid #343c48;
+      border-radius: 14px;
+    }
+
+    .brand {
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .muted { color: #929cab; }
+
+    .login-card input {
+      width: 100%;
+      padding: 14px;
+      margin-top: 13px;
+      border: 1px solid #3c4654;
+      border-radius: 8px;
+      background: #11161d;
+      color: white;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #638fc5;
+    }
+
+    .primary {
+      width: 100%;
+      padding: 14px;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 8px;
+      color: white;
+      background: #315b91;
+      font-weight: 700;
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: wait;
+    }
+
+    .error {
+      color: #ff8585;
+      margin-top: 15px;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 255px 1fr;
+    }
+
+    .sidebar {
+      background: #171c23;
+      border-right: 1px solid #303844;
+      padding: 25px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar .brand {
+      padding: 0 10px 24px;
+      border-bottom: 1px solid #303844;
+    }
+
+    .user-box {
+      padding: 18px 10px;
+      border-bottom: 1px solid #303844;
+      margin-bottom: 16px;
+    }
+
+    .user-name {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .user-role {
+      color: #91a6c0;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .nav-title {
+      color: #788494;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 12px 10px;
+    }
+
+    .nav-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 12px 10px;
+      margin: 3px 0;
+      border: 0;
+      border-radius: 7px;
+      color: #cbd2dc;
+      background: transparent;
+    }
+
+    .nav-item:hover,
+    .nav-item.active {
+      background: #283547;
+      color: white;
+    }
+
+    .logout {
+      margin-top: auto;
+      padding: 12px;
+      color: #ff9999;
+      background: #302326;
+      border: 1px solid #513438;
+      border-radius: 8px;
+    }
+
+    .main {
+      min-width: 0;
+      padding: 35px;
+    }
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      font-size: 25px;
+      margin: 0;
+    }
+
+    .content-card {
+      max-width: 850px;
+      padding: 25px;
+      border: 1px solid #343c48;
+      border-radius: 12px;
+      background: #1b2028;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 6px 10px;
+      background: #233b30;
+      color: #9de0b5;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .mobile-brand {
+      display: none;
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid #303844;
+        padding: 15px;
+      }
+
+      .sidebar .brand {
+        display: none;
+      }
+
+      .user-box {
+        padding: 10px;
+        margin: 0;
+      }
+
+      .nav-title { padding-top: 15px; }
+
+      .main { padding: 22px 16px; }
+
+      .topline { align-items: flex-start; }
+
+      .mobile-brand {
+        display: block;
+        font-weight: 800;
+        letter-spacing: 2px;
+        margin-bottom: 20px;
+      }
+
+      .logout { margin-top: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <section id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">TNT-RIVER</div>
+      <p class="muted">Система проверки и аттестации</p>
+
+      <form id="loginForm">
+        <input
+          id="characterId"
+          type="text"
+          inputmode="numeric"
+          placeholder="ID персонажа"
+          autocomplete="username"
+          required
+        >
+
+        <input
+          id="password"
+          type="password"
+          placeholder="Пароль"
+          autocomplete="current-password"
+          required
+        >
+
+        <button id="loginButton" class="primary" type="submit">
+          Войти
+        </button>
+      </form>
+
+      <div id="loginError" class="error"></div>
+    </div>
+  </section>
+
+  <section id="appScreen" class="app hidden">
+
+    <aside class="sidebar">
+      <div class="brand">TNT-RIVER</div>
+
+      <div class="user-box">
+        <div id="userName" class="user-name"></div>
+        <div id="userRole" class="user-role"></div>
+        <div id="userId" class="muted" style="font-size:12px;margin-top:6px"></div>
+      </div>
+
+      <div class="nav-title">Меню</div>
+      <nav id="navigation"></nav>
+
+      <button id="logoutButton" class="logout">
+        Выйти из аккаунта
+      </button>
+    </aside>
+
+    <main class="main">
+      <div class="mobile-brand">TNT-RIVER</div>
+
+      <div class="topline">
+        <h1 id="pageTitle">Главная</h1>
+        <span class="status">Система подключена</span>
+      </div>
+
+      <div id="pageContent" class="content-card">
+        Загрузка...
+      </div>
+    </main>
+
+  </section>
+
+  <script>
+    const API_URL = 'https://tnt-river-api.weissuuu.workers.dev';
+
+    const ROLE_NAMES = {
+      1: 'Экзаменуемый',
+      2: 'Экзаменатор',
+      3: 'Заместитель главы',
+      4: 'Глава'
+    };
+
+    const SECTION_NAMES = {
+      my_test: 'Сдать тест',
+      my_results: 'Мои результаты',
+      test_review: 'Проверка тестов',
+      participant_marks: 'Отметка экзаменуемых',
+      access_management: 'Управление допусками',
+      roster_archive: 'Архив морёвки',
+      emergency_list_view: 'ЧС — просмотр',
+      emergency_list_manage: 'Управление ЧС',
+      blacklist: 'Чёрный список',
+      audit_log: 'Журнал действий',
+      employee_management: 'Сотрудники',
+      backups: 'Резервные копии',
+      add_examiners: 'Добавить экзаменатора',
+      edit_reviewed_results: 'Исправление результатов',
+      assign_head_role: 'Назначение главы'
+    };
+
+    let sessionToken = null;
+    let dashboardData = null;
+
+    const $ = id => document.getElementById(id);
+
+    async function api(action, extra = {}) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+          action,
+          ...extra
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.ok) {
+        throw new Error(
+          result.error || 'Ошибка соединения с сервером'
+        );
+      }
+
+      return result.data;
+    }
+
+    function showLogin() {
+      $('appScreen').classList.add('hidden');
+      $('loginScreen').classList.remove('hidden');
+      $('password').value = '';
+    }
+
+    function showApp() {
+      $('loginScreen').classList.add('hidden');
+      $('appScreen').classList.remove('hidden');
+    }
+
+    async function openDashboard() {
+      const me = await api('me', { token: sessionToken });
+      dashboardData = await api('dashboard', {
+        token: sessionToken
+      });
+
+      $('userName').textContent =
+        me.displayName || 'Без имени';
+
+      $('userRole').textContent =
+        ROLE_NAMES[dashboardData.role] || 'Неизвестная роль';
+
+      $('userId').textContent =
+        'ID: ' + dashboardData.characterId;
+
+      renderNavigation(dashboardData.sections || []);
+      showApp();
+    }
+
+    function renderNavigation(sections) {
+      const nav = $('navigation');
+      nav.replaceChildren();
+
+      sections.forEach(section => {
+        const button = document.createElement('button');
+        button.className = 'nav-item';
+        button.type = 'button';
+        button.textContent =
+          SECTION_NAMES[section] || section;
+
+        button.addEventListener('click', () => {
+          document.querySelectorAll('.nav-item')
+            .forEach(item => item.classList.remove('active'));
+
+          button.classList.add('active');
+          openSection(section);
+        });
+
+        nav.appendChild(button);
+      });
+
+      if (sections.length) {
+        nav.querySelector('button').click();
+      }
+    }
+
+    function openSection(section) {
+      const title = SECTION_NAMES[section] || 'Раздел';
+
+      $('pageTitle').textContent = title;
+      $('pageContent').replaceChildren();
+
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+
+      const description = document.createElement('p');
+      description.className = 'muted';
+      description.textContent =
+        section === 'test_review'
+          ? 'Раздел проверки тестов будет подключён следующим этапом.'
+          : 'Раздел подготовлен в меню. Серверную функциональность подключим следующим этапом.';
+
+      $('pageContent').append(heading, description);
+    }
+
+    $('loginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+
+      const button = $('loginButton');
+      button.disabled = true;
+      button.textContent = 'Выполняется вход...';
+      $('loginError').textContent = '';
+
+      try {
+        const data = await api('login', {
+          characterId: $('characterId').value.trim(),
+          password: $('password').value
+        });
+
+        sessionToken = data.token;
+        sessionStorage.setItem('tnt_session', sessionToken);
+
+        $('password').value = '';
+
+        await openDashboard();
+
+      } catch (error) {
+        sessionToken = null;
+        sessionStorage.removeItem('tnt_session');
+        $('loginError').textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Войти';
+      }
+    });
+
+    $('logoutButton').addEventListener('click', async () => {
+      try {
+        await api('logout', { token: sessionToken });
+      } catch (error) {
+        console.error('Ошибка выхода:', error);
+      }
+
+      sessionToken = null;
+      dashboardData = null;
+      sessionStorage.removeItem('tnt_session');
+      showLogin();
+    });
+
+    async function restoreSession() {
+      const savedToken = sessionStorage.getItem('tnt_session');
+
+      if (!savedToken) {
+        showLogin();
+        return;
+      }
+
+      sessionToken = savedToken;
+
+      try {
+        await openDashboard();
+      } catch (error) {
+        sessionToken = null;
+        sessionStorage.removeItem('tnt_session');
+        showLogin();
+        $('loginError').textContent =
+          'Сессия истекла. Войди снова.';
+      }
+    }
+
+    restoreSession();
+  </script>
+
+</body>
+</html>
