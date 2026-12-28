@@ -7,22 +7,93 @@
   <meta name="theme-color" content="#101318">
   <title>TNT-RIVER</title>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alice&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
+
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --page-bg: #443e45;
+      --important-bg: #231e24;
+      --header-bg: #423f40;
+      --heading-color: #94898c;
+      --selection-bg: #353233;
+      --important-text: #786c70;
+      --text-block-bg: #90888c;
+      --text-color: #000000;
+      --highlight-color: #83777d;
+      --border-color: #625a60;
+      --button-bg: #353233;
+      --button-hover: #51494e;
+    }
 
     body {
       margin: 0;
       min-height: 100vh;
-      background: #101318;
-      color: #edf0f5;
-      font-family: Arial, sans-serif;
+      background: var(--page-bg);
+      color: var(--text-color);
+      font-family: 'Lora', serif;
     }
 
-    button, input { font: inherit; }
+    button, input {
+      font: inherit;
+    }
 
-    button { cursor: pointer; }
+    button {
+      cursor: pointer;
+    }
 
-    .hidden { display: none !important; }
+    .hidden {
+      display: none !important;
+    }
+
+    ::selection {
+      background: var(--selection-bg);
+      color: #ffffff;
+    }
+
+    /* Заголовки */
+
+    h1, h2, h3, .brand, .nav-title {
+      font-family: 'Alice', serif;
+    }
+
+    h1 {
+      font-size: 29px;
+      margin: 0;
+      color: var(--heading-color);
+    }
+
+    h2 {
+      color: var(--highlight-color);
+      font-size: 25px;
+    }
+
+    h3 {
+      color: var(--highlight-color);
+    }
+
+    .brand {
+      font-size: 29px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--heading-color);
+      margin-bottom: 8px;
+    }
+
+    p, li, label, .content-card {
+      font-family: 'Lora', serif;
+    }
+
+    .muted {
+      color: #51494d;
+    }
+
+    /* Экран входа */
 
     .login-wrap {
       min-height: 100vh;
@@ -33,36 +104,44 @@
 
     .login-card {
       width: 100%;
-      max-width: 390px;
+      max-width: 410px;
       padding: 32px;
-      background: #1b2028;
-      border: 1px solid #343c48;
+      background: var(--important-bg);
+      border: 1px solid var(--border-color);
       border-radius: 14px;
+      color: var(--important-text);
     }
 
-    .brand {
-      font-size: 25px;
-      font-weight: 800;
-      letter-spacing: 2px;
-      margin-bottom: 8px;
+    .login-card .brand {
+      margin-bottom: 10px;
     }
 
-    .muted { color: #929cab; }
+    .login-card p {
+      color: var(--important-text);
+    }
 
     .login-card input {
       width: 100%;
       padding: 14px;
       margin-top: 13px;
-      border: 1px solid #3c4654;
+      border: 1px solid #625960;
       border-radius: 8px;
-      background: #11161d;
-      color: white;
+      background: #353233;
+      color: #ffffff;
+      font-family: 'Lora', serif;
       outline: none;
     }
 
-    input:focus {
-      border-color: #638fc5;
+    .login-card input::placeholder {
+      color: #b0a5a9;
     }
+
+    input:focus {
+      border-color: var(--heading-color);
+      box-shadow: 0 0 0 2px rgba(148, 137, 140, .15);
+    }
+
+    /* Кнопки */
 
     .primary {
       width: 100%;
@@ -70,9 +149,31 @@
       margin-top: 18px;
       border: 0;
       border-radius: 8px;
-      color: white;
-      background: #315b91;
+      color: #ffffff;
+      background: var(--button-bg);
+      font-family: 'Lora', serif;
       font-weight: 700;
+      transition: background .2s ease;
+    }
+
+    .primary:hover {
+      background: var(--button-hover);
+    }
+
+    .secondary {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border: 1px solid #625960;
+      border-radius: 8px;
+      color: #ffffff;
+      background: #353233;
+      font-family: 'Lora', serif;
+      font-weight: 600;
+    }
+
+    .secondary:hover {
+      background: #51494e;
     }
 
     button:disabled {
@@ -80,52 +181,77 @@
       cursor: wait;
     }
 
+    /* Ошибки и сообщения */
+
     .error {
-      color: #ff8585;
+      color: #e8a4a4;
       margin-top: 15px;
       font-size: 14px;
       white-space: pre-wrap;
+      line-height: 1.6;
     }
+
+    .connection-note {
+      color: var(--important-text);
+      margin-top: 12px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    /* Основное приложение */
 
     .app {
       min-height: 100vh;
       display: grid;
       grid-template-columns: 255px 1fr;
+      background: var(--page-bg);
     }
 
+    /* Боковая панель */
+
     .sidebar {
-      background: #171c23;
-      border-right: 1px solid #303844;
+      background: var(--important-bg);
+      border-right: 1px solid var(--border-color);
       padding: 25px 16px;
       display: flex;
       flex-direction: column;
+      color: var(--important-text);
     }
 
     .sidebar .brand {
       padding: 0 10px 24px;
-      border-bottom: 1px solid #303844;
+      border-bottom: 1px solid var(--border-color);
     }
 
     .user-box {
       padding: 18px 10px;
-      border-bottom: 1px solid #303844;
+      border-bottom: 1px solid var(--border-color);
       margin-bottom: 16px;
     }
 
     .user-name {
+      font-family: 'Alice', serif;
+      font-size: 19px;
       font-weight: 700;
+      color: var(--heading-color);
       overflow-wrap: anywhere;
     }
 
     .user-role {
-      color: #91a6c0;
+      color: var(--important-text);
       font-size: 13px;
       margin-top: 6px;
     }
 
+    .user-box .muted {
+      color: var(--important-text);
+    }
+
+    /* Навигация */
+
     .nav-title {
-      color: #788494;
-      font-size: 11px;
+      color: var(--heading-color);
+      font-size: 15px;
       text-transform: uppercase;
       letter-spacing: 1px;
       padding: 12px 10px;
@@ -139,29 +265,42 @@
       margin: 3px 0;
       border: 0;
       border-radius: 7px;
-      color: #cbd2dc;
+      color: var(--important-text);
       background: transparent;
+      font-family: 'Lora', serif;
+      transition: background .2s ease, color .2s ease;
     }
 
     .nav-item:hover,
     .nav-item.active {
-      background: #283547;
-      color: white;
+      background: var(--selection-bg);
+      color: #ffffff;
     }
+
+    /* Выход */
 
     .logout {
       margin-top: auto;
       padding: 12px;
-      color: #ff9999;
-      background: #302326;
-      border: 1px solid #513438;
+      color: #e8b0b0;
+      background: #353233;
+      border: 1px solid #625960;
       border-radius: 8px;
+      font-family: 'Lora', serif;
     }
+
+    .logout:hover {
+      background: #514347;
+    }
+
+    /* Основная область */
 
     .main {
       min-width: 0;
       padding: 35px;
     }
+
+    /* Строка заголовка */
 
     .topline {
       display: flex;
@@ -169,29 +308,80 @@
       align-items: center;
       gap: 15px;
       margin-bottom: 30px;
-    }
-
-    h1 {
-      font-size: 25px;
-      margin: 0;
-    }
-
-    .content-card {
-      max-width: 850px;
-      padding: 25px;
-      border: 1px solid #343c48;
-      border-radius: 12px;
-      background: #1b2028;
+      padding: 18px 22px;
+      background: var(--header-bg);
+      border: 1px solid #514b4c;
+      border-radius: 10px;
     }
 
     .status {
       display: inline-block;
       padding: 6px 10px;
-      background: #233b30;
-      color: #9de0b5;
+      background: #353233;
+      color: var(--heading-color);
       border-radius: 6px;
       font-size: 12px;
+      white-space: nowrap;
     }
+
+    /* Обычные текстовые блоки */
+
+    .content-card {
+      max-width: 850px;
+      padding: 25px;
+      border: 1px solid #a69da0;
+      border-radius: 12px;
+      background: var(--text-block-bg);
+      color: var(--text-color);
+      line-height: 1.7;
+    }
+
+    .content-card p {
+      color: var(--text-color);
+    }
+
+    .content-card h2,
+    .content-card h3 {
+      color: var(--highlight-color);
+    }
+
+    /* Важные информационные блоки */
+
+    .important-block {
+      padding: 20px;
+      margin: 16px 0;
+      background: var(--important-bg);
+      border: 1px solid #514750;
+      border-radius: 10px;
+      color: var(--important-text);
+      line-height: 1.7;
+    }
+
+    .important-block h2,
+    .important-block h3,
+    .important-block strong {
+      color: var(--heading-color);
+    }
+
+    .important-block p,
+    .important-block li {
+      color: var(--important-text);
+    }
+
+    /* Выделенные слова и мини-заголовки */
+
+    .highlight,
+    .mini-heading,
+    .list-heading {
+      color: var(--highlight-color);
+      font-weight: 700;
+    }
+
+    .content-card strong {
+      color: var(--highlight-color);
+    }
+
+    /* Мобильная версия */
 
     .mobile-brand {
       display: none;
@@ -204,7 +394,7 @@
 
       .sidebar {
         border-right: 0;
-        border-bottom: 1px solid #303844;
+        border-bottom: 1px solid var(--border-color);
         padding: 15px;
       }
 
@@ -217,20 +407,36 @@
         margin: 0;
       }
 
-      .nav-title { padding-top: 15px; }
+      .nav-title {
+        padding-top: 15px;
+      }
 
-      .main { padding: 22px 16px; }
+      .main {
+        padding: 22px 16px;
+      }
 
-      .topline { align-items: flex-start; }
+      .topline {
+        align-items: flex-start;
+        flex-direction: column;
+      }
 
       .mobile-brand {
         display: block;
+        font-family: 'Alice', serif;
         font-weight: 800;
+        font-size: 27px;
         letter-spacing: 2px;
+        color: var(--heading-color);
         margin-bottom: 20px;
       }
 
-      .logout { margin-top: 15px; }
+      .logout {
+        margin-top: 15px;
+      }
+
+      .content-card {
+        padding: 18px;
+      }
     }
   </style>
 </head>
@@ -266,6 +472,19 @@
       </form>
 
       <div id="loginError" class="error"></div>
+
+      <button id="retryButton" class="secondary hidden" type="button">
+        Повторить загрузку
+      </button>
+
+      <button id="resetSessionButton" class="secondary hidden" type="button">
+        Сбросить сессию
+      </button>
+
+      <div class="connection-note">
+        Если соединение медленное, дождись окончания проверки.
+        Не нажимай кнопку входа повторно.
+      </div>
     </div>
   </section>
 
@@ -306,6 +525,10 @@
   <script>
     const API_URL = 'https://tnt-river-api.weissuuu.workers.dev';
 
+    // Максимальное время ожидания одного запроса.
+    // Это не ускоряет сервер, но не позволяет запросу зависнуть бесконечно.
+    const API_TIMEOUT = 90000;
+
     const ROLE_NAMES = {
       1: 'Экзаменуемый',
       2: 'Экзаменатор',
@@ -333,30 +556,131 @@
 
     let sessionToken = null;
     let dashboardData = null;
+    let loginInProgress = false;
+    let dashboardLoading = false;
 
     const $ = id => document.getElementById(id);
 
+    function logRequest(action, duration, status) {
+      console.info(
+        '[TNT-RIVER API]',
+        action,
+        '|',
+        duration + ' ms',
+        '|',
+        status
+      );
+    }
+
     async function api(action, extra = {}) {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify({
+      const controller = new AbortController();
+      const startedAt = performance.now();
+
+      const timeoutId = setTimeout(() => {
+        controller.abort();
+      }, API_TIMEOUT);
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify({
+            action,
+            ...extra
+          }),
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+
+        const responseText = await response.text();
+
+        let result;
+
+        try {
+          result = JSON.parse(responseText);
+        } catch (parseError) {
+          throw new Error(
+            'Сервер вернул некорректный ответ. HTTP ' +
+            response.status +
+            '. Ответ: ' +
+            responseText.slice(0, 250)
+          );
+        }
+
+        const duration = Math.round(performance.now() - startedAt);
+
+        logRequest(
           action,
-          ...extra
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.ok) {
-        throw new Error(
-          result.error || 'Ошибка соединения с сервером'
+          duration,
+          'HTTP ' + response.status
         );
-      }
 
-      return result.data;
+        if (!response.ok) {
+          throw new Error(
+            result.error ||
+            'Ошибка сервера. HTTP ' + response.status
+          );
+        }
+
+        if (result.ok === false || result.success === false) {
+          throw new Error(
+            result.error || 'Сервер отклонил запрос'
+          );
+        }
+
+        if (!Object.prototype.hasOwnProperty.call(result, 'data')) {
+          throw new Error(
+            'Сервер ответил, но в ответе отсутствует поле data'
+          );
+        }
+
+        return result.data;
+
+      } catch (error) {
+        const duration = Math.round(performance.now() - startedAt);
+
+        if (error.name === 'AbortError') {
+          logRequest(action, duration, 'TIMEOUT');
+
+          throw new Error(
+            'Сервер не ответил за ' +
+            Math.round(API_TIMEOUT / 1000) +
+            ' секунд. Возможно, соединение с Worker или Google Apps Script медленное либо недоступно.'
+          );
+        }
+
+        if (
+          error instanceof TypeError ||
+          error.message === 'Failed to fetch'
+        ) {
+          logRequest(action, duration, 'NETWORK ERROR');
+
+          throw new Error(
+            'Не удалось установить соединение с сервером (Failed to fetch).\n\n' +
+            'Возможные причины:\n' +
+            '• Worker недоступен из твоей сети;\n' +
+            '• соединение было прервано;\n' +
+            '• браузер заблокировал CORS-запрос.\n\n' +
+            'Время до ошибки: ' + duration + ' мс.'
+          );
+        }
+
+        if (!error.message.startsWith('Сервер')) {
+          logRequest(action, duration, 'ERROR');
+        }
+
+        throw error;
+
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    function hideRecoveryButtons() {
+      $('retryButton').classList.add('hidden');
+      $('resetSessionButton').classList.add('hidden');
     }
 
     function showLogin() {
@@ -368,25 +692,51 @@
     function showApp() {
       $('loginScreen').classList.add('hidden');
       $('appScreen').classList.remove('hidden');
+      hideRecoveryButtons();
+      $('loginError').textContent = '';
     }
 
     async function openDashboard() {
-      const me = await api('me', { token: sessionToken });
-      dashboardData = await api('dashboard', {
-        token: sessionToken
-      });
+      if (!sessionToken) {
+        throw new Error('Сессия отсутствует. Войди снова.');
+      }
 
-      $('userName').textContent =
-        me.displayName || 'Без имени';
+      if (dashboardLoading) {
+        return;
+      }
 
-      $('userRole').textContent =
-        ROLE_NAMES[dashboardData.role] || 'Неизвестная роль';
+      dashboardLoading = true;
 
-      $('userId').textContent =
-        'ID: ' + dashboardData.characterId;
+      try {
+        $('pageTitle').textContent = 'Загрузка...';
+        $('pageContent').textContent =
+          'Получаем данные с сервера...';
 
-      renderNavigation(dashboardData.sections || []);
-      showApp();
+        const me = await api('me', {
+          token: sessionToken
+        });
+
+        const dashboard = await api('dashboard', {
+          token: sessionToken
+        });
+
+        dashboardData = dashboard;
+
+        $('userName').textContent =
+          me.displayName || 'Без имени';
+
+        $('userRole').textContent =
+          ROLE_NAMES[dashboardData.role] || 'Неизвестная роль';
+
+        $('userId').textContent =
+          'ID: ' + dashboardData.characterId;
+
+        renderNavigation(dashboardData.sections || []);
+        showApp();
+
+      } finally {
+        dashboardLoading = false;
+      }
     }
 
     function renderNavigation(sections) {
@@ -395,6 +745,7 @@
 
       sections.forEach(section => {
         const button = document.createElement('button');
+
         button.className = 'nav-item';
         button.type = 'button';
         button.textContent =
@@ -427,6 +778,7 @@
 
       const description = document.createElement('p');
       description.className = 'muted';
+
       description.textContent =
         section === 'test_review'
           ? 'Раздел проверки тестов будет подключён следующим этапом.'
@@ -435,70 +787,171 @@
       $('pageContent').append(heading, description);
     }
 
-    $('loginForm').addEventListener('submit', async event => {
-      event.preventDefault();
-
-      const button = $('loginButton');
-      button.disabled = true;
-      button.textContent = 'Выполняется вход...';
-      $('loginError').textContent = '';
-
-      try {
-        const data = await api('login', {
-          characterId: $('characterId').value.trim(),
-          password: $('password').value
-        });
-
-        sessionToken = data.token;
-        sessionStorage.setItem('tnt_session', sessionToken);
-
-        $('password').value = '';
-
-        await openDashboard();
-
-      } catch (error) {
-        sessionToken = null;
-        sessionStorage.removeItem('tnt_session');
-        $('loginError').textContent = error.message;
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Войти';
-      }
-    });
-
-    $('logoutButton').addEventListener('click', async () => {
-      try {
-        await api('logout', { token: sessionToken });
-      } catch (error) {
-        console.error('Ошибка выхода:', error);
-      }
-
-      sessionToken = null;
-      dashboardData = null;
-      sessionStorage.removeItem('tnt_session');
-      showLogin();
-    });
-
     async function restoreSession() {
       const savedToken = sessionStorage.getItem('tnt_session');
 
       if (!savedToken) {
+        sessionToken = null;
         showLogin();
         return;
       }
 
       sessionToken = savedToken;
 
+      $('loginError').textContent =
+        'Проверяем сохранённую сессию...';
+
       try {
         await openDashboard();
+
       } catch (error) {
-        sessionToken = null;
-        sessionStorage.removeItem('tnt_session');
+        console.error('Ошибка восстановления сессии:', error);
+
         showLogin();
+
         $('loginError').textContent =
-          'Сессия истекла. Войди снова.';
+          'Не удалось восстановить сессию.\n' +
+          error.message;
+
+        $('retryButton').classList.remove('hidden');
+        $('resetSessionButton').classList.remove('hidden');
       }
     }
+
+    $('loginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+
+      if (loginInProgress) {
+        return;
+      }
+
+      const button = $('loginButton');
+
+      loginInProgress = true;
+      button.disabled = true;
+      button.textContent = 'Проверяем данные...';
+
+      $('loginError').textContent = '';
+      hideRecoveryButtons();
+
+      const characterId = $('characterId').value.trim();
+      const password = $('password').value;
+
+      try {
+        // Этап 1. Авторизация.
+        const data = await api('login', {
+          characterId,
+          password
+        });
+
+        if (!data || !data.token) {
+          throw new Error(
+            'Сервер не вернул токен авторизации.'
+          );
+        }
+
+        sessionToken = data.token;
+        sessionStorage.setItem('tnt_session', sessionToken);
+
+        $('password').value = '';
+
+        // Этап 2. Загрузка панели.
+        // Если этот этап упадёт, авторизация не будет сброшена.
+        try {
+          button.textContent = 'Загружаем панель...';
+          await openDashboard();
+
+        } catch (dashboardError) {
+          console.error(
+            'Вход успешен, но панель не загрузилась:',
+            dashboardError
+          );
+
+          showLogin();
+
+          $('loginError').textContent =
+            'Авторизация прошла успешно, но панель не загрузилась.\n\n' +
+            dashboardError.message +
+            '\n\nТвоя сессия сохранена. Повтори загрузку панели.';
+
+          $('retryButton').classList.remove('hidden');
+          $('resetSessionButton').classList.remove('hidden');
+        }
+
+      } catch (error) {
+        console.error('Ошибка авторизации:', error);
+
+        sessionToken = null;
+        sessionStorage.removeItem('tnt_session');
+
+        $('loginError').textContent = error.message;
+
+      } finally {
+        loginInProgress = false;
+        button.disabled = false;
+        button.textContent = 'Войти';
+      }
+    });
+
+    $('retryButton').addEventListener('click', async () => {
+      if (!sessionToken || dashboardLoading) {
+        return;
+      }
+
+      const button = $('retryButton');
+
+      button.disabled = true;
+      button.textContent = 'Загрузка...';
+      $('loginError').textContent =
+        'Повторно загружаем панель...';
+
+      try {
+        await openDashboard();
+
+      } catch (error) {
+        console.error('Повторная загрузка не удалась:', error);
+
+        $('loginError').textContent =
+          'Не удалось загрузить панель.\n\n' + error.message;
+
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Повторить загрузку';
+      }
+    });
+
+    $('resetSessionButton').addEventListener('click', () => {
+      sessionToken = null;
+      dashboardData = null;
+
+      sessionStorage.removeItem('tnt_session');
+
+      $('loginError').textContent =
+        'Сессия сброшена. Можешь войти заново.';
+
+      hideRecoveryButtons();
+      showLogin();
+    });
+
+    $('logoutButton').addEventListener('click', async () => {
+      const token = sessionToken;
+
+      sessionToken = null;
+      dashboardData = null;
+
+      sessionStorage.removeItem('tnt_session');
+
+      try {
+        if (token) {
+          await api('logout', { token });
+        }
+      } catch (error) {
+        console.error('Ошибка выхода:', error);
+      }
+
+      showLogin();
+      $('loginError').textContent = 'Ты вышел из аккаунта.';
+    });
 
     restoreSession();
   </script>
