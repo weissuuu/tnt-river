@@ -767,7 +767,7 @@
       }
     }
 
-    function openSection(section) {
+    async function openSection(section) {
       const title = SECTION_NAMES[section] || 'Раздел';
 
       $('pageTitle').textContent = title;
@@ -775,6 +775,70 @@
 
       const heading = document.createElement('h2');
       heading.textContent = title;
+      $('pageContent').appendChild(heading);
+
+      if (section === 'my_results') {
+        $('pageContent').append('Загружаем результаты...');
+
+        try {
+          const data = await api('myResults', {
+            token: sessionToken
+          });
+
+          $('pageContent').replaceChildren(heading);
+
+          if (!data.attempts || data.attempts.length === 0) {
+            const message = document.createElement('p');
+            message.textContent = 'У тебя пока нет попыток сдачи экзамена.';
+            $('pageContent').appendChild(message);
+            return;
+          }
+
+          data.attempts.forEach(attempt => {
+            const card = document.createElement('div');
+            card.className = 'important-block';
+
+            const number = document.createElement('h3');
+            number.textContent = 'Попытка №' + attempt.attemptNumber;
+
+            const status = document.createElement('p');
+            status.textContent = 'Статус: ' + attempt.status;
+
+            const automatic = document.createElement('p');
+            automatic.textContent =
+              'Автоматический балл: ' + attempt.automaticScore;
+
+            const written = document.createElement('p');
+            written.textContent =
+              'Письменная часть: ' +
+              (attempt.writtenScore === null
+                ? 'Ожидает проверки'
+                : attempt.writtenScore);
+
+            const total = document.createElement('p');
+            total.textContent =
+              'Итоговый балл: ' +
+              (attempt.totalScore === null
+                ? 'Ещё не выставлен'
+                : attempt.totalScore);
+
+            card.append(number, status, automatic, written, total);
+            $('pageContent').appendChild(card);
+          });
+
+        } catch (error) {
+          $('pageContent').replaceChildren(heading);
+
+          const message = document.createElement('p');
+          message.className = 'error';
+          message.textContent =
+            'Не удалось загрузить результаты: ' + error.message;
+
+          $('pageContent').appendChild(message);
+        }
+
+        return;
+      }
 
       const description = document.createElement('p');
       description.className = 'muted';
@@ -784,9 +848,9 @@
           ? 'Раздел проверки тестов будет подключён следующим этапом.'
           : 'Раздел подготовлен в меню. Серверную функциональность подключим следующим этапом.';
 
-      $('pageContent').append(heading, description);
+      $('pageContent').appendChild(description);
     }
-
+    
     async function restoreSession() {
       const savedToken = sessionStorage.getItem('tnt_session');
 
