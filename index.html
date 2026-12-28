@@ -1116,6 +1116,21 @@
             )
           );
 
+          content.appendChild(
+            examElement(
+              'p',
+              'muted',
+              'Если вам выдан новый допуск, вы можете начать следующую попытку.'
+            )
+          );
+
+          content.appendChild(
+            examButton(
+              'Начать новую попытку',
+              () => beginTest(sequence)
+            )
+          );
+
           return;
         }
 
