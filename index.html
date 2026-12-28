@@ -562,6 +562,8 @@
     let reviewListFilter = 'SUBMITTED';
     let reviewLoadSequence = 0;
     let reviewLockTimer = null;
+    let activeTestAttempt = null;
+    let examLoadSequence = 0;
 
     const $ = id => document.getElementById(id);
 
@@ -773,9 +775,14 @@
 
     async function openSection(section) {
       reviewLoadSequence++;
+      examLoadSequence++;
+
       stopReviewLockRenewal();
       activeReviewAttempt = null;
+      activeTestAttempt = null;
+
       const title = SECTION_NAMES[section] || 'Раздел';
+      const sectionSequence = examLoadSequence;
 
       $('pageTitle').textContent = title;
       $('pageContent').replaceChildren();
@@ -789,6 +796,12 @@
         return;
       }
 
+      if (section === 'my_test') {
+        const sequence = examLoadSequence;
+        await loadMyTest(sequence);
+        return;
+      }
+
       if (section === 'my_results') {
         $('pageContent').append('Загружаем результаты...');
 
@@ -796,6 +809,10 @@
           const data = await api('myResults', {
             token: sessionToken
           });
+
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
 
           $('pageContent').replaceChildren(heading);
 
@@ -839,6 +856,10 @@
           });
 
         } catch (error) {
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
+
           $('pageContent').replaceChildren(heading);
 
           const message = document.createElement('p');
@@ -856,13 +877,440 @@
       description.className = 'muted';
 
       description.textContent =
-        section === 'test_review'
-          ? 'Раздел проверки тестов будет подключён следующим этапом.'
-          : 'Раздел подготовлен в меню. Серверную функциональность подключим следующим этапом.';
+        'Раздел подготовлен в меню. Серверную функциональность подключим следующим этапом.';
 
       $('pageContent').appendChild(description);
     }
 
+    function getTestDraftKey(attemptId) {
+      return 'tnt_test_draft_' + attemptId;
+    }
+
+    function loadTestDraft(attemptId) {
+      try {
+        const saved = sessionStorage.getItem(
+          getTestDraftKey(attemptId)
+        );
+
+        if (!saved) {
+          return {};
+        }
+
+        const parsed = JSON.parse(saved);
+
+        return parsed && typeof parsed === 'object'
+          ? parsed
+          : {};
+
+      } catch (error) {
+        console.warn('Не удалось восстановить черновик теста:', error);
+        return {};
+      }
+    }
+
+    function saveTestDraft() {
+      if (!activeTestAttempt) {
+        return;
+      }
+
+      try {
+        sessionStorage.setItem(
+          getTestDraftKey(activeTestAttempt.attemptId),
+          JSON.stringify(activeTestAttempt.answers)
+        );
+
+      } catch (error) {
+        console.warn('Не удалось сохранить черновик теста:', error);
+      }
+    }
+
+    function clearTestDraft(attemptId) {
+      try {
+        sessionStorage.removeItem(getTestDraftKey(attemptId));
+      } catch (error) {
+        console.warn('Не удалось удалить черновик теста:', error);
+      }
+    }
+
+    function examElement(tag, className, text) {
+      const element = document.createElement(tag);
+
+      if (className) {
+        element.className = className;
+      }
+
+      if (text !== undefined) {
+        element.textContent = text;
+      }
+
+      return element;
+    }
+
+    function examButton(text, onClick) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.addEventListener('click', onClick);
+
+      return button;
+    }
+
+    async function loadMyTest(sequence) {
+      const content = $('pageContent');
+
+      content.appendChild(
+        examElement(
+          'p',
+          'muted',
+          'Здесь можно начать экзамен или продолжить незавершённую попытку.'
+        )
+      );
+
+      const startButton = examButton(
+        'Начать экзамен / продолжить попытку',
+        () => beginTest(sequence)
+      );
+
+      content.appendChild(startButton);
+
+      const note = examElement(
+        'p',
+        'muted',
+        'В тесте семь вопросов. Ответы необходимо отправить одним сообщением после заполнения всех вопросов.'
+      );
+
+      content.appendChild(note);
+    }
+
+    async function beginTest(sequence) {
+      const content = $('pageContent');
+
+      const buttons = content.querySelectorAll('button');
+
+      buttons.forEach(button => {
+        button.disabled = true;
+      });
+
+      const loading = examElement(
+        'p',
+        'muted',
+        'Подготавливаем экзамен...'
+      );
+
+      content.appendChild(loading);
+
+      try {
+        const data = await api('startTest', {
+          token: sessionToken
+        });
+
+        if (sequence !== examLoadSequence) {
+          return;
+        }
+
+        if (
+          !data ||
+          !data.attemptId ||
+          !data.version ||
+          !Array.isArray(data.questions) ||
+          data.questions.length !== 7
+        ) {
+          throw new Error(
+            'Сервер вернул некорректные данные экзамена.'
+          );
+        }
+
+        activeTestAttempt = {
+          attemptId: String(data.attemptId),
+          version: String(data.version),
+          questions: data.questions,
+          answers: loadTestDraft(String(data.attemptId)),
+          submitting: false
+        };
+
+        renderTestAttempt(data.resumed === true);
+
+      } catch (error) {
+        if (sequence !== examLoadSequence) {
+          return;
+        }
+
+        content.replaceChildren(
+          examElement('h2', '', 'Сдать тест'),
+          examElement(
+            'p',
+            'error',
+            'Не удалось начать экзамен: ' + error.message
+          ),
+          examButton('Попробовать снова', () => beginTest(sequence))
+        );
+      }
+    }
+
+    function renderTestAttempt(resumed) {
+      if (!activeTestAttempt) {
+        return;
+      }
+
+      const content = $('pageContent');
+      content.replaceChildren();
+
+      const heading = examElement('h2', '', 'Экзамен');
+      content.appendChild(heading);
+
+      const description = examElement(
+        'p',
+        'muted',
+        resumed
+          ? 'Вы продолжаете ранее начатую попытку. Ранее сохранённые в этом браузере ответы восстановлены, если они были.'
+          : 'Экзамен начат. Внимательно прочитайте все вопросы и заполните ответы.'
+      );
+
+      content.appendChild(description);
+
+      const progress = examElement('p', 'important-block');
+      progress.id = 'testProgress';
+      content.appendChild(progress);
+
+      activeTestAttempt.questions.forEach((question, index) => {
+        const card = examElement('div', 'important-block');
+        const title = examElement(
+          'h3',
+          '',
+          'Вопрос ' + (index + 1) + ' из 7'
+        );
+
+        const questionText = examElement(
+          'p',
+          '',
+          String(question.text || '')
+        );
+
+        card.append(title, questionText);
+
+        if (question.type === 'CHOICE') {
+          renderChoiceQuestion(card, question, index);
+        } else if (question.type === 'WRITTEN') {
+          renderWrittenQuestion(card, question, index);
+        } else {
+          card.appendChild(
+            examElement(
+              'p',
+              'error',
+              'Неизвестный тип вопроса. Отправка экзамена заблокирована.'
+            )
+          );
+        }
+
+        content.appendChild(card);
+      });
+
+      const warning = examElement(
+        'p',
+        'muted',
+        'После отправки изменить ответы будет нельзя. Проверьте их перед завершением.'
+      );
+
+      content.appendChild(warning);
+
+      const submitButton = examButton(
+        'Отправить ответы',
+        submitTestAttempt
+      );
+
+      submitButton.id = 'submitTestButton';
+      content.appendChild(submitButton);
+
+      updateTestProgress();
+    }
+
+    function renderChoiceQuestion(card, question, index) {
+      const options = Array.isArray(question.options)
+        ? question.options
+        : [];
+
+      if (options.length === 0) {
+        card.appendChild(
+          examElement(
+            'p',
+            'error',
+            'У этого вопроса не настроены варианты ответа.'
+          )
+        );
+        return;
+      }
+
+      const groupName = 'test_question_' + index;
+      const savedAnswer = String(
+        activeTestAttempt.answers[question.questionId] || ''
+      );
+
+      options.forEach((option, optionIndex) => {
+        const label = document.createElement('label');
+        label.style.display = 'block';
+        label.style.margin = '10px 0';
+        label.style.cursor = 'pointer';
+
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = groupName;
+        radio.value = String(option);
+        radio.checked = savedAnswer === String(option);
+        radio.style.marginRight = '8px';
+
+        radio.addEventListener('change', () => {
+          activeTestAttempt.answers[question.questionId] =
+            String(option);
+
+          saveTestDraft();
+          updateTestProgress();
+        });
+
+        label.append(
+          radio,
+          document.createTextNode(String(option))
+        );
+
+        card.appendChild(label);
+      });
+    }
+
+    function renderWrittenQuestion(card, question, index) {
+      const textarea = document.createElement('textarea');
+
+      textarea.rows = 5;
+      textarea.style.width = '100%';
+      textarea.style.boxSizing = 'border-box';
+      textarea.placeholder = 'Введите ваш ответ...';
+      textarea.value = String(
+        activeTestAttempt.answers[question.questionId] || ''
+      );
+
+      textarea.addEventListener('input', () => {
+        activeTestAttempt.answers[question.questionId] =
+          textarea.value;
+
+        saveTestDraft();
+        updateTestProgress();
+      });
+
+      card.appendChild(textarea);
+    }
+
+    function updateTestProgress() {
+      if (!activeTestAttempt) {
+        return;
+      }
+
+      const answered = activeTestAttempt.questions.filter(question => {
+        const answer = String(
+          activeTestAttempt.answers[question.questionId] || ''
+        ).trim();
+
+        return answer.length > 0;
+      }).length;
+
+      const progress = $('testProgress');
+
+      if (progress) {
+        progress.textContent =
+          'Заполнено вопросов: ' + answered + ' из 7';
+      }
+    }
+
+    async function submitTestAttempt() {
+      if (!activeTestAttempt || activeTestAttempt.submitting) {
+        return;
+      }
+
+      const answers = activeTestAttempt.questions.map(question => ({
+        questionId: String(question.questionId),
+        answer: String(
+          activeTestAttempt.answers[question.questionId] || ''
+        ).trim()
+      }));
+
+      if (answers.some(item => !item.answer)) {
+        alert('Необходимо заполнить все семь вопросов.');
+        return;
+      }
+
+      const confirmed = confirm(
+        'Вы уверены, что хотите отправить ответы? После отправки изменить их будет нельзя.'
+      );
+
+      if (!confirmed) {
+        return;
+      }
+
+      activeTestAttempt.submitting = true;
+
+      const submitButton = $('submitTestButton');
+
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Отправляем ответы...';
+      }
+
+      try {
+        const data = await api('submitTest', {
+          token: sessionToken,
+          attemptId: activeTestAttempt.attemptId,
+          version: activeTestAttempt.version,
+          answers: answers
+        });
+
+        clearTestDraft(activeTestAttempt.attemptId);
+        activeTestAttempt = null;
+
+        const content = $('pageContent');
+        content.replaceChildren();
+
+        content.appendChild(
+          examElement('h2', '', 'Экзамен отправлен')
+        );
+
+        content.appendChild(
+          examElement(
+            'p',
+            'important-block',
+            data.message || 'Ответы успешно отправлены. Ожидайте проверки.'
+          )
+        );
+
+        if (data.automaticScore !== undefined) {
+          content.appendChild(
+            examElement(
+              'p',
+              '',
+              'Автоматический балл: ' + data.automaticScore
+            )
+          );
+        }
+
+        content.appendChild(
+          examElement(
+            'p',
+            'muted',
+            'Результаты письменной части появятся после проверки экзаменатором.'
+          )
+        );
+
+      } catch (error) {
+        activeTestAttempt.submitting = false;
+
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = 'Отправить ответы';
+        }
+
+        alert(
+          'Не удалось отправить ответы: ' + error.message +
+          '\n\nВаш черновик сохранён в этом браузере. Попробуйте ещё раз.'
+        );
+      }
+    }
+    
     function reviewElement(tag, text, className) {
       const element = document.createElement(tag);
 
@@ -1424,6 +1872,7 @@
         });
 
         activeReviewAttempt.canEdit = false;
+        stopReviewLockRenewal();
 
         $('pageContent').replaceChildren();
 
