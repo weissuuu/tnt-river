@@ -368,6 +368,72 @@
       color: var(--important-text);
     }
 
+    #pageContent form.important-block {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 520px;
+      box-sizing: border-box;
+    }
+
+    #pageContent form.important-block label {
+      font-weight: 600;
+      color: var(--heading-color);
+    }
+
+    #pageContent form.important-block input {
+      width: 100%;
+      max-width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      box-sizing: border-box;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--input-bg);
+      color: var(--text-color);
+      font: inherit;
+    }
+
+    #pageContent form.important-block input:focus {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+
+    #pageContent form.important-block button {
+      min-height: 44px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    #pageContent form.important-block button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #permissionResult {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    #permissionResult .success {
+      color: var(--success-color, #2e9d62);
+      font-weight: 600;
+    }
+
+    #permissionResult .error {
+      color: var(--error-color, #d9534f);
+    }
+
+    #permissionResult .muted {
+      color: var(--muted-color, #999);
+      font-size: 0.9em;
+    }
+
     .exam-question {
       margin: 18px 0;
       padding: 20px;
@@ -603,7 +669,6 @@
       test_review: 'Проверка тестов',
       participant_marks: 'Отметка экзаменуемых',
       access_management: 'Управление допусками',
-      roster_archive: 'Архив морёвки',
       emergency_list_view: 'ЧС — просмотр',
       emergency_list_manage: 'Управление ЧС',
       blacklist: 'Чёрный список',
@@ -860,6 +925,157 @@
       if (section === 'my_test') {
         const sequence = examLoadSequence;
         await loadMyTest(sequence);
+        return;
+      }
+
+      if (section === 'access_management') {
+        const content = $('pageContent');
+
+        const description = document.createElement('p');
+        description.className = 'muted';
+        description.textContent =
+          'Введите ID экзаменуемого. Если все проверки пройдены, участнику будет выдано новое разрешение и сгенерирован пароль для входа.';
+
+        content.appendChild(description);
+
+        const form = document.createElement('form');
+        form.className = 'important-block';
+
+        const idLabel = document.createElement('label');
+        idLabel.textContent = 'ID экзаменуемого';
+        idLabel.htmlFor = 'permissionCharacterId';
+
+        const idInput = document.createElement('input');
+        idInput.id = 'permissionCharacterId';
+        idInput.type = 'text';
+        idInput.inputMode = 'numeric';
+        idInput.autocomplete = 'off';
+        idInput.placeholder = 'Введите ID участника';
+        idInput.required = true;
+        idInput.maxLength = 20;
+
+        const issueButton = document.createElement('button');
+        issueButton.type = 'submit';
+        issueButton.className = 'primary';
+        issueButton.textContent = 'Выдать разрешение';
+
+        const resultArea = document.createElement('div');
+        resultArea.id = 'permissionResult';
+
+        form.append(
+          idLabel,
+          idInput,
+          issueButton,
+          resultArea
+        );
+
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+
+          const characterId = idInput.value.trim();
+
+          if (!/^\d{1,20}$/.test(characterId)) {
+            resultArea.replaceChildren();
+
+            const error = document.createElement('p');
+            error.className = 'error';
+            error.textContent = 'Введите корректный числовой ID.';
+
+            resultArea.appendChild(error);
+            return;
+          }
+
+          issueButton.disabled = true;
+          issueButton.textContent = 'Проверяем и выдаём разрешение...';
+          resultArea.replaceChildren();
+
+          try {
+            const data = await api('issuePermission', {
+              token: sessionToken,
+              characterId: characterId
+            });
+
+            if (sectionSequence !== examLoadSequence) {
+              return;
+            }
+
+            const success = document.createElement('p');
+            success.className = 'success';
+            success.textContent =
+              'Разрешение успешно выдано участнику ' +
+              data.displayName +
+              ' (ID: ' + data.characterId + ').';
+
+            resultArea.appendChild(success);
+
+            if (data.password) {
+              const passwordLabel = document.createElement('p');
+              passwordLabel.textContent = 'Пароль для входа:';
+
+              const passwordInput = document.createElement('input');
+              passwordInput.type = 'text';
+              passwordInput.readOnly = true;
+              passwordInput.value = data.password;
+              passwordInput.autocomplete = 'off';
+
+              const copyButton = document.createElement('button');
+              copyButton.type = 'button';
+              copyButton.textContent = 'Скопировать пароль';
+
+              copyButton.addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(data.password);
+                  copyButton.textContent = 'Скопировано';
+                } catch (error) {
+                  passwordInput.select();
+                  document.execCommand('copy');
+                  copyButton.textContent = 'Скопировано';
+                }
+              });
+
+              resultArea.append(
+                passwordLabel,
+                passwordInput,
+                copyButton
+              );
+
+            } else {
+              const warning = document.createElement('p');
+              warning.textContent =
+                'Сервер не вернул новый пароль. Проверьте результат выдачи.';
+
+              resultArea.appendChild(warning);
+            }
+
+            const warning = document.createElement('p');
+            warning.className = 'muted';
+            warning.textContent = data.warning || '';
+
+            resultArea.appendChild(warning);
+
+            idInput.value = '';
+
+          } catch (error) {
+            if (sectionSequence !== examLoadSequence) {
+              return;
+            }
+
+            const message = document.createElement('p');
+            message.className = 'error';
+            message.textContent =
+              'Не удалось выдать разрешение: ' + error.message;
+
+            resultArea.appendChild(message);
+
+          } finally {
+            if (sectionSequence === examLoadSequence) {
+              issueButton.disabled = false;
+              issueButton.textContent = 'Выдать разрешение';
+            }
+          }
+        });
+
+        content.appendChild(form);
         return;
       }
 
