@@ -368,6 +368,67 @@
       color: var(--important-text);
     }
 
+    .exam-question {
+      margin: 18px 0;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--card-bg);
+    }
+
+    .exam-question h3 {
+      margin-top: 0;
+      margin-bottom: 14px;
+      color: var(--heading-color);
+    }
+
+    .exam-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 12px 0;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text-color);
+    }
+
+    .exam-option input {
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .exam-option:hover {
+      border-color: var(--accent-color);
+    }
+
+    .exam-answer {
+      display: block;
+      width: 100%;
+      min-height: 130px;
+      margin-top: 12px;
+      padding: 12px;
+      box-sizing: border-box;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--input-bg);
+      color: var(--text-color);
+      font: inherit;
+      resize: vertical;
+    }
+
+    .exam-answer:focus {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+
+    .exam-progress {
+      margin: 16px 0;
+      font-weight: 600;
+      color: var(--heading-color);
+    }
+
     /* Выделенные слова и мини-заголовки */
 
     .highlight,
@@ -949,6 +1010,7 @@
     function examButton(text, onClick) {
       const button = document.createElement('button');
       button.type = 'button';
+      button.className = 'primary';
       button.textContent = text;
       button.addEventListener('click', onClick);
 
@@ -962,26 +1024,144 @@
         examElement(
           'p',
           'muted',
-          'Здесь можно начать экзамен или продолжить незавершённую попытку.'
+          'Проверяем состояние вашей экзаменационной попытки...'
         )
       );
 
-      const startButton = examButton(
-        'Начать экзамен / продолжить попытку',
-        () => beginTest(sequence)
-      );
+      try {
+        const result = await api('myResults', {
+          token: sessionToken
+        });
 
-      content.appendChild(startButton);
+        if (sequence !== examLoadSequence) {
+          return;
+        }
 
-      const note = examElement(
-        'p',
-        'muted',
-        'В тесте семь вопросов. Ответы необходимо отправить одним сообщением после заполнения всех вопросов.'
-      );
+        content.replaceChildren(
+          examElement('h2', '', 'Сдать тест')
+        );
 
-      content.appendChild(note);
+        const attempts = Array.isArray(result.attempts)
+          ? result.attempts
+          : [];
+
+        const latestAttempt = attempts.length > 0
+          ? attempts[0]
+          : null;
+
+        if (
+          latestAttempt &&
+          ['SUBMITTED', 'REVIEWING'].includes(latestAttempt.status)
+        ) {
+          content.appendChild(
+            examElement(
+              'p',
+              'important-block',
+              'Ваши ответы успешно приняты. Экзамен ожидает проверки.'
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              'muted',
+              'Автоматический балл: ' + latestAttempt.automaticScore
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              'muted',
+              'Результаты письменной части появятся после проверки экзаменатором.'
+            )
+          );
+
+          return;
+        }
+
+        if (
+          latestAttempt &&
+          latestAttempt.status === 'REVIEWED'
+        ) {
+          content.appendChild(
+            examElement(
+              'p',
+              'important-block',
+              'Проверка экзамена завершена.'
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              '',
+              'Автоматический балл: ' + latestAttempt.automaticScore
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              '',
+              'Письменная часть: ' + latestAttempt.writtenScore
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              'important-block',
+              'Итоговый балл: ' + latestAttempt.totalScore + ' из 7'
+            )
+          );
+
+          return;
+        }
+
+        content.appendChild(
+          examElement(
+            'p',
+            'muted',
+            'Здесь можно начать экзамен или продолжить незавершённую попытку.'
+          )
+        );
+
+        const startButton = examButton(
+          'Начать экзамен / продолжить попытку',
+          () => beginTest(sequence)
+        );
+
+        content.appendChild(startButton);
+
+        content.appendChild(
+          examElement(
+            'p',
+            'muted',
+            'В тесте семь вопросов. Ответы необходимо отправить одним сообщением после заполнения всех вопросов.'
+          )
+        );
+
+      } catch (error) {
+        if (sequence !== examLoadSequence) {
+          return;
+        }
+
+        content.replaceChildren(
+          examElement('h2', '', 'Сдать тест'),
+          examElement(
+            'p',
+            'error',
+            'Не удалось проверить состояние экзамена: ' + error.message
+          ),
+          examButton(
+            'Повторить проверку',
+            () => loadMyTest(sequence)
+          )
+        );
+      }
     }
-
+    
     async function beginTest(sequence) {
       const content = $('pageContent');
 
@@ -1068,12 +1248,12 @@
 
       content.appendChild(description);
 
-      const progress = examElement('p', 'important-block');
+      const progress = examElement('p', 'exam-progress');
       progress.id = 'testProgress';
       content.appendChild(progress);
 
       activeTestAttempt.questions.forEach((question, index) => {
-        const card = examElement('div', 'important-block');
+        const card = examElement('div', 'exam-question');
         const title = examElement(
           'h3',
           '',
@@ -1145,18 +1325,15 @@
         activeTestAttempt.answers[question.questionId] || ''
       );
 
-      options.forEach((option, optionIndex) => {
+      options.forEach(option => {
         const label = document.createElement('label');
-        label.style.display = 'block';
-        label.style.margin = '10px 0';
-        label.style.cursor = 'pointer';
+        label.className = 'exam-option';
 
         const radio = document.createElement('input');
         radio.type = 'radio';
         radio.name = groupName;
         radio.value = String(option);
         radio.checked = savedAnswer === String(option);
-        radio.style.marginRight = '8px';
 
         radio.addEventListener('change', () => {
           activeTestAttempt.answers[question.questionId] =
@@ -1178,9 +1355,8 @@
     function renderWrittenQuestion(card, question, index) {
       const textarea = document.createElement('textarea');
 
+      textarea.className = 'exam-answer';
       textarea.rows = 5;
-      textarea.style.width = '100%';
-      textarea.style.boxSizing = 'border-box';
       textarea.placeholder = 'Введите ваш ответ...';
       textarea.value = String(
         activeTestAttempt.answers[question.questionId] || ''
@@ -1202,31 +1378,45 @@
         return;
       }
 
-      const answered = activeTestAttempt.questions.filter(question => {
-        const answer = String(
-          activeTestAttempt.answers[question.questionId] || ''
-        ).trim();
+      const totalQuestions = activeTestAttempt.questions.length;
 
-        return answer.length > 0;
-      }).length;
+      const answeredQuestions = activeTestAttempt.questions.filter(
+        question =>
+          String(
+            activeTestAttempt.answers[question.questionId] || ''
+          ).trim() !== ''
+      ).length;
 
       const progress = $('testProgress');
 
       if (progress) {
         progress.textContent =
-          'Заполнено вопросов: ' + answered + ' из 7';
+          'Заполнено вопросов: ' +
+          answeredQuestions +
+          ' из ' +
+          totalQuestions;
+      }
+
+      const submitButton = $('submitTestButton');
+
+      if (submitButton) {
+        submitButton.disabled =
+          answeredQuestions !== totalQuestions ||
+          activeTestAttempt.submitting;
       }
     }
-
+    
     async function submitTestAttempt() {
       if (!activeTestAttempt || activeTestAttempt.submitting) {
         return;
       }
 
-      const answers = activeTestAttempt.questions.map(question => ({
+      const attempt = activeTestAttempt;
+
+      const answers = attempt.questions.map(question => ({
         questionId: String(question.questionId),
         answer: String(
-          activeTestAttempt.answers[question.questionId] || ''
+          attempt.answers[question.questionId] || ''
         ).trim()
       }));
 
@@ -1243,7 +1433,7 @@
         return;
       }
 
-      activeTestAttempt.submitting = true;
+      attempt.submitting = true;
 
       const submitButton = $('submitTestButton');
 
@@ -1255,12 +1445,17 @@
       try {
         const data = await api('submitTest', {
           token: sessionToken,
-          attemptId: activeTestAttempt.attemptId,
-          version: activeTestAttempt.version,
+          attemptId: attempt.attemptId,
+          version: attempt.version,
           answers: answers
         });
 
-        clearTestDraft(activeTestAttempt.attemptId);
+        clearTestDraft(attempt.attemptId);
+
+        if (activeTestAttempt !== attempt) {
+          return;
+        }
+
         activeTestAttempt = null;
 
         const content = $('pageContent');
@@ -1297,16 +1492,101 @@
         );
 
       } catch (error) {
-        activeTestAttempt.submitting = false;
+        if (activeTestAttempt !== attempt) {
+          return;
+        }
 
+        // Проверяем, не принял ли сервер ответы,
+        // несмотря на ошибку соединения.
+        let serverStatusChecked = false;
+        let attemptSubmitted = false;
+
+        try {
+          const result = await api('myResults', {
+            token: sessionToken
+          });
+
+          serverStatusChecked = true;
+
+          const serverAttempt = (result.attempts || []).find(
+            item => item.attemptId === attempt.attemptId
+          );
+
+          attemptSubmitted = Boolean(
+            serverAttempt &&
+            serverAttempt.status === 'SUBMITTED'
+          );
+
+        } catch (statusError) {
+          serverStatusChecked = false;
+        }
+
+        if (activeTestAttempt !== attempt) {
+          return;
+        }
+
+        if (attemptSubmitted) {
+          clearTestDraft(attempt.attemptId);
+          activeTestAttempt = null;
+
+          const content = $('pageContent');
+          content.replaceChildren();
+
+          content.appendChild(
+            examElement('h2', '', 'Экзамен отправлен')
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              'important-block',
+              'Сервер подтвердил, что ответы приняты. Повторная отправка не требуется.'
+            )
+          );
+
+          content.appendChild(
+            examElement(
+              'p',
+              'muted',
+              'Результаты письменной части появятся после проверки экзаменатором.'
+            )
+          );
+
+          return;
+        }
+
+        // Если сервер подтвердил, что попытка ещё не отправлена,
+        // разрешаем повторную отправку.
+        if (serverStatusChecked) {
+          attempt.submitting = false;
+
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Отправить ответы';
+          }
+
+          alert(
+            'Сервер не подтвердил отправку ответов. ' +
+            'Попытка ещё не отмечена как сданная. ' +
+            'Ваш черновик сохранён — можно попробовать ещё раз.\n\n' +
+            error.message
+          );
+
+          return;
+        }
+
+        // Если даже проверка статуса не прошла,
+        // блокируем повторную отправку до выяснения результата.
         if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.textContent = 'Отправить ответы';
+          submitButton.disabled = true;
+          submitButton.textContent = 'Статус отправки не подтверждён';
         }
 
         alert(
-          'Не удалось отправить ответы: ' + error.message +
-          '\n\nВаш черновик сохранён в этом браузере. Попробуйте ещё раз.'
+          'Не удалось определить, принял ли сервер ваши ответы. ' +
+          'Не отправляйте их повторно прямо сейчас. ' +
+          'Черновик сохранён в этом браузере. ' +
+          'Проверьте соединение и обновите страницу позднее.'
         );
       }
     }
