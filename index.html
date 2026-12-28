@@ -558,6 +558,10 @@
     let dashboardData = null;
     let loginInProgress = false;
     let dashboardLoading = false;
+    let activeReviewAttempt = null;
+    let reviewListFilter = 'SUBMITTED';
+    let reviewLoadSequence = 0;
+    let reviewLockTimer = null;
 
     const $ = id => document.getElementById(id);
 
@@ -768,6 +772,9 @@
     }
 
     async function openSection(section) {
+      reviewLoadSequence++;
+      stopReviewLockRenewal();
+      activeReviewAttempt = null;
       const title = SECTION_NAMES[section] || 'Раздел';
 
       $('pageTitle').textContent = title;
@@ -776,6 +783,11 @@
       const heading = document.createElement('h2');
       heading.textContent = title;
       $('pageContent').appendChild(heading);
+
+      if (section === 'test_review') {
+        await loadReviewList('SUBMITTED');
+        return;
+      }
 
       if (section === 'my_results') {
         $('pageContent').append('Загружаем результаты...');
@@ -849,6 +861,618 @@
           : 'Раздел подготовлен в меню. Серверную функциональность подключим следующим этапом.';
 
       $('pageContent').appendChild(description);
+    }
+
+    function reviewElement(tag, text, className) {
+      const element = document.createElement(tag);
+
+      if (text !== undefined && text !== null) {
+        element.textContent = text;
+      }
+
+      if (className) {
+        element.className = className;
+      }
+
+      return element;
+    }
+
+    function reviewButton(text, onClick, className = 'secondary') {
+      const button = reviewElement('button', text, className);
+      button.type = 'button';
+      button.addEventListener('click', onClick);
+      return button;
+    }
+
+    function reviewMessage(text, isError = false) {
+      const message = reviewElement(
+        'p',
+        text,
+        isError ? 'error' : 'muted'
+      );
+
+      $('pageContent').appendChild(message);
+    }
+
+    function formatReviewDate(value) {
+      if (!value) return 'Не указана';
+
+      const date = new Date(value);
+
+      if (isNaN(date.getTime())) {
+        return String(value);
+      }
+
+      return date.toLocaleString('ru-RU');
+    }
+
+    function stopReviewLockRenewal() {
+      if (reviewLockTimer !== null) {
+        clearInterval(reviewLockTimer);
+        reviewLockTimer = null;
+      }
+    }
+
+    function startReviewLockRenewal(attemptId) {
+      stopReviewLockRenewal();
+
+      reviewLockTimer = setInterval(async () => {
+        const current = activeReviewAttempt;
+
+        if (!current || !current.canEdit) {
+          stopReviewLockRenewal();
+          return;
+        }
+
+        try {
+          await api('reviewLock', {
+            token: sessionToken,
+            attemptId: attemptId
+          });
+
+        } catch (error) {
+          if (activeReviewAttempt !== current) {
+            return;
+          }
+
+          current.canEdit = false;
+          stopReviewLockRenewal();
+          renderReviewAttempt();
+
+          reviewMessage(
+            'Блокировка работы потеряна. Редактирование отключено. ' +
+            error.message,
+            true
+          );
+        }
+      }, 4 * 60 * 1000);
+    }
+
+    async function loadReviewList(filter = 'SUBMITTED') {
+      stopReviewLockRenewal();
+      reviewListFilter = filter;
+      activeReviewAttempt = null;
+
+      const sequence = ++reviewLoadSequence;
+
+      $('pageContent').replaceChildren();
+
+      const heading = reviewElement('h2', 'Проверка тестов');
+      $('pageContent').appendChild(heading);
+
+      const controls = reviewElement('div');
+      controls.style.display = 'flex';
+      controls.style.flexWrap = 'wrap';
+      controls.style.gap = '10px';
+      controls.style.marginBottom = '20px';
+
+      const pendingButton = reviewButton(
+        'Ожидают проверки',
+        () => loadReviewList('SUBMITTED')
+      );
+
+      const reviewedButton = reviewButton(
+        'Проверенные',
+        () => loadReviewList('REVIEWED')
+      );
+
+      pendingButton.className =
+        filter === 'SUBMITTED' ? 'primary' : 'secondary';
+
+      reviewedButton.className =
+        filter === 'REVIEWED' ? 'primary' : 'secondary';
+
+      pendingButton.style.width = 'auto';
+      reviewedButton.style.width = 'auto';
+      pendingButton.style.marginTop = '0';
+      reviewedButton.style.marginTop = '0';
+
+      controls.append(pendingButton, reviewedButton);
+      $('pageContent').appendChild(controls);
+
+      reviewMessage('Загружаем список работ...');
+
+      try {
+        const data = await api('reviewList', {
+          token: sessionToken,
+          filter: filter
+        });
+
+        if (sequence !== reviewLoadSequence) return;
+
+        $('pageContent').replaceChildren(heading, controls);
+
+        const items = Array.isArray(data.items)
+          ? data.items
+          : [];
+
+        if (items.length === 0) {
+          reviewMessage(
+            filter === 'REVIEWED'
+              ? 'Проверенных работ пока нет.'
+              : 'Сейчас нет работ, ожидающих проверки.'
+          );
+          return;
+        }
+
+        items.forEach(attempt => {
+          const card = reviewElement(
+            'div',
+            undefined,
+            'important-block'
+          );
+
+          const name = reviewElement(
+            'h3',
+            attempt.displayName || 'Без имени'
+          );
+
+          const id = reviewElement(
+            'p',
+            'ID: ' + attempt.characterId
+          );
+
+          const number = reviewElement(
+            'p',
+            'Попытка №' + attempt.attemptNumber
+          );
+
+          const status = reviewElement(
+            'p',
+            'Статус: ' + attempt.status
+          );
+
+          const automatic = reviewElement(
+            'p',
+            'Автоматический балл: ' +
+            attempt.automaticScore + ' / 3'
+          );
+
+          const submitted = reviewElement(
+            'p',
+            'Отправлена: ' +
+            formatReviewDate(attempt.submittedAt)
+          );
+
+          const openButton = reviewButton(
+            filter === 'REVIEWED'
+              ? 'Посмотреть проверку'
+              : 'Открыть работу',
+            () => openReviewAttempt(attempt.attemptId),
+            'primary'
+          );
+
+          card.append(
+            name,
+            id,
+            number,
+            status,
+            automatic,
+            submitted,
+            openButton
+          );
+
+          $('pageContent').appendChild(card);
+        });
+
+      } catch (error) {
+        if (sequence !== reviewLoadSequence) return;
+
+        $('pageContent').replaceChildren(heading, controls);
+
+        reviewMessage(
+          'Не удалось загрузить список: ' + error.message,
+          true
+        );
+      }
+    }
+
+    async function openReviewAttempt(attemptId) {
+      stopReviewLockRenewal();
+      const sequence = ++reviewLoadSequence;
+
+      activeReviewAttempt = null;
+
+      $('pageContent').replaceChildren();
+
+      const heading = reviewElement('h2', 'Открытие работы');
+      $('pageContent').appendChild(heading);
+
+      reviewMessage('Проверяем доступ к работе...');
+
+      try {
+        let canEdit = false;
+
+        if (reviewListFilter !== 'REVIEWED') {
+          await api('reviewLock', {
+            token: sessionToken,
+            attemptId: attemptId
+          });
+
+          canEdit = true;
+        }
+
+        if (sequence !== reviewLoadSequence) return;
+
+        const data = await api('reviewGet', {
+          token: sessionToken,
+          attemptId: attemptId
+        });
+
+        if (sequence !== reviewLoadSequence) return;
+
+        activeReviewAttempt = {
+          attempt: data.attempt,
+          written: data.written,
+          canEdit: canEdit
+        };
+
+        renderReviewAttempt();
+
+        if (canEdit) {
+          startReviewLockRenewal(attemptId);
+        }
+
+      } catch (error) {
+        if (sequence !== reviewLoadSequence) return;
+
+        $('pageContent').replaceChildren(heading);
+
+        reviewMessage(
+          'Не удалось открыть работу: ' + error.message,
+          true
+        );
+
+        $('pageContent').appendChild(
+          reviewButton(
+            'Вернуться к списку',
+            () => loadReviewList(reviewListFilter)
+          )
+        );
+      }
+    }
+
+    function renderReviewAttempt() {
+      if (!activeReviewAttempt) return;
+
+      const { attempt, written, canEdit } = activeReviewAttempt;
+
+      $('pageContent').replaceChildren();
+
+      const heading = reviewElement('h2', 'Проверка работы');
+      $('pageContent').appendChild(heading);
+
+      const backButton = reviewButton(
+        '← К списку работ',
+        () => loadReviewList(reviewListFilter)
+      );
+
+      $('pageContent').appendChild(backButton);
+
+      const info = reviewElement(
+        'div',
+        undefined,
+        'important-block'
+      );
+
+      info.append(
+        reviewElement('h3', attempt.displayName),
+        reviewElement('p', 'ID: ' + attempt.characterId),
+        reviewElement('p', 'Попытка №' + attempt.attemptNumber),
+        reviewElement('p', 'Версия теста: ' + attempt.version),
+        reviewElement('p', 'Статус: ' + attempt.status),
+        reviewElement(
+          'p',
+          'Дата отправки: ' + formatReviewDate(attempt.submittedAt)
+        ),
+        reviewElement(
+          'p',
+          'Автоматический балл: ' + attempt.automaticScore + ' / 3'
+        )
+      );
+
+      $('pageContent').appendChild(info);
+
+      $('pageContent').appendChild(
+        reviewElement('h3', 'Письменные ответы')
+      );
+
+      if (!Array.isArray(written) || written.length !== 4) {
+        reviewMessage(
+          'Сервер вернул некорректное количество письменных ответов.',
+          true
+        );
+        return;
+      }
+
+      written.forEach((item, index) => {
+        const card = reviewElement(
+          'div',
+          undefined,
+          'important-block'
+        );
+
+        const question = reviewElement(
+          'h3',
+          'Вопрос ' + (index + 1)
+        );
+
+        const questionText = reviewElement('p', item.question);
+        questionText.style.whiteSpace = 'pre-wrap';
+
+        const answerLabel = reviewElement(
+          'p',
+          'Ответ участника:'
+        );
+
+        answerLabel.style.fontWeight = '700';
+
+        const answerText = reviewElement(
+          'p',
+          item.answer || 'Ответ отсутствует'
+        );
+
+        answerText.style.whiteSpace = 'pre-wrap';
+        answerText.style.overflowWrap = 'anywhere';
+
+        card.append(
+          question,
+          questionText,
+          answerLabel,
+          answerText
+        );
+
+        const evaluationLabel = reviewElement(
+          'p',
+          'Оценка ответа:'
+        );
+
+        evaluationLabel.style.fontWeight = '700';
+
+        const evaluation = document.createElement('select');
+
+        evaluation.style.width = '100%';
+        evaluation.style.padding = '12px';
+        evaluation.style.borderRadius = '8px';
+        evaluation.style.marginBottom = '12px';
+        evaluation.disabled = !canEdit;
+
+        [
+          { value: '', label: 'Не оценено' },
+          { value: 'true', label: 'Зачтено — 1 балл' },
+          { value: 'false', label: 'Не зачтено — 0 баллов' }
+        ].forEach(option => {
+          const element = document.createElement('option');
+          element.value = option.value;
+          element.textContent = option.label;
+          evaluation.appendChild(element);
+        });
+
+        evaluation.value =
+          item.accepted === true ? 'true' :
+          item.accepted === false ? 'false' : '';
+
+        const commentLabel = reviewElement(
+          'p',
+          'Комментарий экзаменатора:'
+        );
+
+        commentLabel.style.fontWeight = '700';
+
+        const comment = document.createElement('textarea');
+
+        comment.value = item.comment || '';
+        comment.maxLength = 2000;
+        comment.rows = 4;
+        comment.disabled = !canEdit;
+        comment.style.width = '100%';
+        comment.style.padding = '12px';
+        comment.style.borderRadius = '8px';
+        comment.style.resize = 'vertical';
+        comment.style.font = 'inherit';
+
+        item._evaluation = evaluation;
+        item._comment = comment;
+
+        card.append(
+          evaluationLabel,
+          evaluation,
+          commentLabel,
+          comment
+        );
+
+        $('pageContent').appendChild(card);
+      });
+
+      if (canEdit) {
+        const actions = reviewElement('div');
+
+        actions.style.display = 'grid';
+        actions.style.gap = '10px';
+        actions.style.marginTop = '20px';
+
+        actions.append(
+          reviewButton(
+            'Сохранить черновик',
+            saveReviewDraft,
+            'secondary'
+          ),
+          reviewButton(
+            'Завершить проверку',
+            finishReview,
+            'primary'
+          )
+        );
+
+        $('pageContent').appendChild(actions);
+
+        $('pageContent').appendChild(
+          reviewElement(
+            'p',
+            'Сохранение черновика не завершает проверку. После завершения изменить оценки обычным способом будет нельзя.',
+            'muted'
+          )
+        );
+
+      } else {
+        reviewMessage(
+          'Это завершённая проверка. Редактирование недоступно.'
+        );
+      }
+    }
+
+    function collectReviewData() {
+      if (!activeReviewAttempt) {
+        throw new Error('Работа не открыта.');
+      }
+
+      return activeReviewAttempt.written.map(item => ({
+        questionId: item.questionId,
+        accepted:
+          item._evaluation.value === 'true' ? true :
+          item._evaluation.value === 'false' ? false : null,
+        comment: item._comment.value
+      }));
+    }
+
+    async function saveReviewDraft() {
+      if (!activeReviewAttempt || !activeReviewAttempt.canEdit) {
+        reviewMessage(
+          'Нет активной блокировки для сохранения.',
+          true
+        );
+        return;
+      }
+
+      try {
+        const reviews = collectReviewData();
+
+        await api('reviewSaveDraft', {
+          token: sessionToken,
+          attemptId: activeReviewAttempt.attempt.attemptId,
+          reviews: reviews
+        });
+
+        reviewMessage('Черновик успешно сохранён.');
+
+      } catch (error) {
+        reviewMessage(
+          'Не удалось сохранить черновик: ' + error.message,
+          true
+        );
+      }
+    }
+
+    async function finishReview() {
+      if (!activeReviewAttempt || !activeReviewAttempt.canEdit) {
+        reviewMessage(
+          'Нет активной блокировки для завершения проверки.',
+          true
+        );
+        return;
+      }
+
+      const reviews = collectReviewData();
+
+      if (reviews.some(item => item.accepted === null)) {
+        reviewMessage(
+          'Нельзя завершить проверку: оцени все четыре письменных ответа.',
+          true
+        );
+        return;
+      }
+
+      const confirmed = window.confirm(
+        'Завершить проверку этой работы?\n\n' +
+        'После завершения оценки будут зафиксированы.'
+      );
+
+      if (!confirmed) return;
+
+      try {
+        const attemptId = activeReviewAttempt.attempt.attemptId;
+
+        await api('reviewSaveDraft', {
+          token: sessionToken,
+          attemptId: attemptId,
+          reviews: reviews
+        });
+
+        const result = await api('reviewFinish', {
+          token: sessionToken,
+          attemptId: attemptId
+        });
+
+        activeReviewAttempt.canEdit = false;
+
+        $('pageContent').replaceChildren();
+
+        $('pageContent').appendChild(
+          reviewElement('h2', 'Проверка завершена')
+        );
+
+        const card = reviewElement(
+          'div',
+          undefined,
+          'important-block'
+        );
+
+        card.append(
+          reviewElement(
+            'p',
+            'Автоматическая часть: ' +
+            result.automaticScore + ' / 3'
+          ),
+          reviewElement(
+            'p',
+            'Письменная часть: ' +
+            result.writtenScore + ' / 4'
+          ),
+          reviewElement(
+            'h3',
+            'Итог: ' + result.totalScore + ' / 7'
+          ),
+          reviewElement(
+            'p',
+            'Дата проверки: ' + formatReviewDate(result.reviewedAt)
+          )
+        );
+
+        $('pageContent').appendChild(card);
+
+        $('pageContent').appendChild(
+          reviewButton(
+            'Вернуться к списку работ',
+            () => loadReviewList('SUBMITTED')
+          )
+        );
+
+      } catch (error) {
+        reviewMessage(
+          'Не удалось завершить проверку: ' + error.message,
+          true
+        );
+      }
     }
     
     async function restoreSession() {
