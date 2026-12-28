@@ -669,8 +669,6 @@
       test_review: 'Проверка тестов',
       participant_marks: 'Отметка экзаменуемых',
       access_management: 'Управление допусками',
-      emergency_list_view: 'ЧС — просмотр',
-      emergency_list_manage: 'Управление ЧС',
       blacklist: 'Чёрный список',
       audit_log: 'Журнал действий',
       employee_management: 'Сотрудники',
@@ -1079,6 +1077,418 @@
         return;
       }
 
+      if (section === 'blacklist') {
+        const content = $('pageContent');
+
+        content.append('Загружаем чёрный список...');
+
+        try {
+          const data = await api('blacklistGet', {
+            token: sessionToken
+          });
+
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
+
+          content.replaceChildren(heading);
+
+          const entries = data.entries || [];
+          const activeEntries = entries.filter(entry => entry.active);
+          const removedEntries = entries.filter(entry => !entry.active);
+
+          const summary = document.createElement('p');
+          summary.className = 'muted';
+          summary.textContent =
+            'Активных блокировок: ' + activeEntries.length +
+            '. Снятых блокировок: ' + removedEntries.length + '.';
+
+          content.appendChild(summary);
+
+          const canManageBlacklist =
+            Number(dashboardData.role) >= 3;
+
+          if (canManageBlacklist) {
+            const form = document.createElement('form');
+            form.className = 'important-block';
+
+            const formHeading = document.createElement('h3');
+            formHeading.textContent = 'Добавить в чёрный список';
+
+            const idLabel = document.createElement('label');
+            idLabel.textContent = 'ID участника';
+
+            const idInput = document.createElement('input');
+            idInput.type = 'text';
+            idInput.inputMode = 'numeric';
+            idInput.autocomplete = 'off';
+            idInput.placeholder = 'Введите ID';
+            idInput.required = true;
+            idInput.maxLength = 20;
+
+            const reasonLabel = document.createElement('label');
+            reasonLabel.textContent = 'Причина блокировки';
+
+            const reasonInput = document.createElement('textarea');
+            reasonInput.placeholder = 'Укажите причину';
+            reasonInput.required = true;
+            reasonInput.maxLength = 1000;
+            reasonInput.rows = 4;
+
+            const addButton = document.createElement('button');
+            addButton.type = 'submit';
+            addButton.textContent = 'Добавить в ЧС';
+
+            const formMessage = document.createElement('p');
+
+            form.append(
+              formHeading,
+              idLabel,
+              idInput,
+              reasonLabel,
+              reasonInput,
+              addButton,
+              formMessage
+            );
+
+            form.addEventListener('submit', async event => {
+              event.preventDefault();
+
+              const characterId = idInput.value.trim();
+              const reason = reasonInput.value.trim();
+
+              if (!/^\d{1,20}$/.test(characterId)) {
+                formMessage.className = 'error';
+                formMessage.textContent = 'Введите корректный числовой ID.';
+                return;
+              }
+
+              if (!reason || reason.length > 1000) {
+                formMessage.className = 'error';
+                formMessage.textContent =
+                  'Укажите причину длиной до 1000 символов.';
+                return;
+              }
+
+              addButton.disabled = true;
+              addButton.textContent = 'Добавляем...';
+              formMessage.textContent = '';
+
+              try {
+                await api('blacklistAdd', {
+                  token: sessionToken,
+                  characterId: characterId,
+                  reason: reason
+                });
+
+                if (sectionSequence !== examLoadSequence) {
+                  return;
+                }
+
+                await openSection('blacklist');
+
+              } catch (error) {
+                if (sectionSequence !== examLoadSequence) {
+                  return;
+                }
+
+                formMessage.className = 'error';
+                formMessage.textContent =
+                  'Не удалось добавить в ЧС: ' + error.message;
+
+                addButton.disabled = false;
+                addButton.textContent = 'Добавить в ЧС';
+              }
+            });
+
+            content.appendChild(form);
+          }
+
+          function renderEntry(entry) {
+            const card = document.createElement('div');
+            card.className = 'important-block';
+
+            const title = document.createElement('h3');
+            title.textContent = 'ID: ' + entry.characterId;
+
+            const reason = document.createElement('p');
+            reason.textContent = 'Причина: ' + entry.reason;
+
+            const added = document.createElement('p');
+            added.textContent =
+              'Добавил: ' + (entry.addedBy || 'Неизвестно');
+
+            const addedAt = document.createElement('p');
+            addedAt.textContent =
+              'Дата добавления: ' +
+              (entry.addedAt
+                ? new Date(entry.addedAt).toLocaleString('ru-RU')
+                : 'Не указана');
+
+            card.append(title, reason, added, addedAt);
+
+            if (entry.active) {
+              const status = document.createElement('p');
+              status.textContent = 'Статус: блокировка активна';
+              card.appendChild(status);
+
+              if (canManageBlacklist) {
+                const removeButton = document.createElement('button');
+                removeButton.type = 'button';
+                removeButton.textContent = 'Снять блокировку';
+
+                removeButton.addEventListener('click', async () => {
+                  const confirmed = confirm(
+                    'Снять блокировку с ID ' +
+                    entry.characterId + '?'
+                  );
+
+                  if (!confirmed) {
+                    return;
+                  }
+
+                  removeButton.disabled = true;
+                  removeButton.textContent = 'Снимаем блокировку...';
+
+                  try {
+                    await api('blacklistRemove', {
+                      token: sessionToken,
+                      characterId: entry.characterId,
+                      confirm: true
+                    });
+
+                    if (sectionSequence !== examLoadSequence) {
+                      return;
+                    }
+
+                    await openSection('blacklist');
+
+                  } catch (error) {
+                    if (sectionSequence !== examLoadSequence) {
+                      return;
+                    }
+
+                    alert(
+                      'Не удалось снять блокировку: ' +
+                      error.message
+                    );
+
+                    removeButton.disabled = false;
+                    removeButton.textContent = 'Снять блокировку';
+                  }
+                });
+
+                card.appendChild(removeButton);
+              }
+
+            } else {
+              const status = document.createElement('p');
+              status.textContent = 'Статус: блокировка снята';
+
+              const removedBy = document.createElement('p');
+              removedBy.textContent =
+                'Снял: ' + (entry.removedBy || 'Неизвестно');
+
+              const removedAt = document.createElement('p');
+              removedAt.textContent =
+                'Дата снятия: ' +
+                (entry.removedAt
+                  ? new Date(entry.removedAt).toLocaleString('ru-RU')
+                  : 'Не указана');
+
+              card.append(status, removedBy, removedAt);
+            }
+
+            return card;
+          }
+
+          const activeHeading = document.createElement('h3');
+          activeHeading.textContent = 'Действующие блокировки';
+          content.appendChild(activeHeading);
+
+          if (activeEntries.length) {
+            activeEntries.forEach(entry => {
+              content.appendChild(renderEntry(entry));
+            });
+          } else {
+            const empty = document.createElement('p');
+            empty.textContent = 'Активных блокировок нет.';
+            content.appendChild(empty);
+          }
+
+          const historyHeading = document.createElement('h3');
+          historyHeading.textContent = 'История снятых блокировок';
+          content.appendChild(historyHeading);
+
+          if (removedEntries.length) {
+            removedEntries.forEach(entry => {
+              content.appendChild(renderEntry(entry));
+            });
+          } else {
+            const empty = document.createElement('p');
+            empty.textContent = 'Снятых блокировок пока нет.';
+            content.appendChild(empty);
+          }
+
+        } catch (error) {
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
+
+          content.replaceChildren(heading);
+
+          const message = document.createElement('p');
+          message.className = 'error';
+          message.textContent =
+            'Не удалось загрузить чёрный список: ' +
+            error.message;
+
+          content.appendChild(message);
+        }
+
+        return;
+      }
+
+      if (section === 'audit_log') {
+        const content = $('pageContent');
+
+        content.append('Загружаем журнал действий...');
+
+        try {
+          const data = await api('auditLog', {
+            token: sessionToken
+          });
+
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
+
+          content.replaceChildren(heading);
+
+          const entries = data.entries || [];
+
+          const summary = document.createElement('p');
+          summary.className = 'muted';
+          summary.textContent =
+            'Показано записей: ' + entries.length +
+            ' из последних 200.';
+
+          content.appendChild(summary);
+
+          if (!entries.length) {
+            const empty = document.createElement('p');
+            empty.textContent = 'Записей в журнале пока нет.';
+            content.appendChild(empty);
+            return;
+          }
+
+          const tableWrapper = document.createElement('div');
+          tableWrapper.style.overflowX = 'auto';
+
+          const table = document.createElement('table');
+          table.style.width = '100%';
+
+          const thead = document.createElement('thead');
+          const headerRow = document.createElement('tr');
+
+          [
+            'Дата и время',
+            'Сотрудник',
+            'Роль',
+            'Действие',
+            'ID объекта',
+            'Подробности'
+          ].forEach(title => {
+            const th = document.createElement('th');
+            th.textContent = title;
+            headerRow.appendChild(th);
+          });
+
+          thead.appendChild(headerRow);
+          table.appendChild(thead);
+
+          const tbody = document.createElement('tbody');
+
+          entries.forEach(entry => {
+            const row = document.createElement('tr');
+
+            const dateCell = document.createElement('td');
+            dateCell.textContent = entry.createdAt
+              ? new Date(entry.createdAt).toLocaleString('ru-RU')
+              : 'Не указана';
+
+            const actorCell = document.createElement('td');
+            actorCell.textContent = entry.actorId || 'Неизвестно';
+
+            const roleCell = document.createElement('td');
+            roleCell.textContent =
+              ROLE_NAMES[entry.actorRole] ||
+              'Роль ' + entry.actorRole;
+
+            const actionCell = document.createElement('td');
+            actionCell.textContent = entry.action || 'Не указано';
+
+            const targetCell = document.createElement('td');
+            targetCell.textContent = entry.targetId || '—';
+
+            const detailsCell = document.createElement('td');
+
+            if (entry.details) {
+              const detailsElement = document.createElement('details');
+
+              const detailsSummary = document.createElement('summary');
+              detailsSummary.textContent = 'Показать';
+
+              const detailsContent = document.createElement('pre');
+              detailsContent.style.whiteSpace = 'pre-wrap';
+              detailsContent.style.overflowWrap = 'anywhere';
+              detailsContent.textContent = entry.details;
+
+              detailsElement.append(
+                detailsSummary,
+                detailsContent
+              );
+
+              detailsCell.appendChild(detailsElement);
+            } else {
+              detailsCell.textContent = '—';
+            }
+
+            row.append(
+              dateCell,
+              actorCell,
+              roleCell,
+              actionCell,
+              targetCell,
+              detailsCell
+            );
+
+            tbody.appendChild(row);
+          });
+
+          table.appendChild(tbody);
+          tableWrapper.appendChild(table);
+          content.appendChild(tableWrapper);
+
+        } catch (error) {
+          if (sectionSequence !== examLoadSequence) {
+            return;
+          }
+
+          content.replaceChildren(heading);
+
+          const message = document.createElement('p');
+          message.className = 'error';
+          message.textContent =
+            'Не удалось загрузить журнал действий: ' +
+            error.message;
+
+          content.appendChild(message);
+        }
+
+        return;
+      }
+      
       if (section === 'my_results') {
         $('pageContent').append('Загружаем результаты...');
 
