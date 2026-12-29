@@ -1488,6 +1488,295 @@
 
         return;
       }
+
+
+      if (section === 'edit_reviewed_results') {
+        const content = $('pageContent');
+
+        const description = document.createElement('p');
+        description.className = 'muted';
+        description.textContent =
+          'Введите ID попытки, чтобы загрузить проверенную работу и исправить оценки. Все изменения сохраняются в истории исправлений.';
+
+        const searchForm = document.createElement('form');
+        searchForm.className = 'important-block';
+
+        const idLabel = document.createElement('label');
+        idLabel.textContent = 'ID попытки';
+
+        const idInput = document.createElement('input');
+        idInput.type = 'text';
+        idInput.required = true;
+        idInput.autocomplete = 'off';
+        idInput.placeholder = 'Введите ID попытки';
+
+        const loadButton = document.createElement('button');
+        loadButton.type = 'submit';
+        loadButton.textContent = 'Загрузить работу';
+
+        const message = document.createElement('p');
+
+        searchForm.append(
+          idLabel,
+          idInput,
+          loadButton,
+          message
+        );
+
+        const resultArea = document.createElement('div');
+
+        content.append(
+          description,
+          searchForm,
+          resultArea
+        );
+
+        searchForm.addEventListener('submit', async event => {
+          event.preventDefault();
+
+          const attemptId = idInput.value.trim();
+
+          if (!attemptId) {
+            message.className = 'error';
+            message.textContent = 'Введите ID попытки.';
+            return;
+          }
+
+          loadButton.disabled = true;
+          loadButton.textContent = 'Загружаем...';
+          message.textContent = '';
+          resultArea.replaceChildren();
+
+          try {
+            const data = await api('reviewGet', {
+              token: sessionToken,
+              attemptId: attemptId
+            });
+
+            if (sectionSequence !== examLoadSequence) {
+              return;
+            }
+
+            if (
+              !data.attempt ||
+              data.attempt.status !== 'REVIEWED'
+            ) {
+              throw new Error(
+                'Можно исправлять только проверенные работы.'
+              );
+            }
+
+            if (!Array.isArray(data.written) || data.written.length !== 4) {
+              throw new Error(
+                'Сервер вернул некорректный список письменных вопросов.'
+              );
+            }
+
+            const card = document.createElement('div');
+            card.className = 'important-block';
+
+            const heading = document.createElement('h3');
+            heading.textContent =
+              'Попытка №' + data.attempt.attemptNumber;
+
+            const participant = document.createElement('p');
+            participant.textContent =
+              'Участник: ' + data.attempt.displayName +
+              ' (ID: ' + data.attempt.characterId + ')';
+
+            const automatic = document.createElement('p');
+            automatic.textContent =
+              'Автоматический балл: ' +
+              data.attempt.automaticScore;
+
+            const oldWritten = document.createElement('p');
+            oldWritten.textContent =
+              'Текущий письменный балл: ' +
+              data.attempt.writtenScore;
+
+            const oldTotal = document.createElement('p');
+            oldTotal.textContent =
+              'Текущий итоговый балл: ' +
+              data.attempt.totalScore;
+
+            card.append(
+              heading,
+              participant,
+              automatic,
+              oldWritten,
+              oldTotal
+            );
+
+            const reviews = [];
+
+            data.written.forEach((item, index) => {
+              const questionBlock = document.createElement('div');
+              questionBlock.className = 'important-block';
+
+              const questionHeading = document.createElement('h4');
+              questionHeading.textContent =
+                'Вопрос ' + (index + 1);
+
+              const questionText = document.createElement('p');
+              questionText.textContent = item.question;
+
+              const answerHeading = document.createElement('p');
+              answerHeading.textContent = 'Ответ участника:';
+
+              const answerText = document.createElement('p');
+              answerText.style.whiteSpace = 'pre-wrap';
+              answerText.textContent = item.answer;
+
+              const acceptedLabel = document.createElement('label');
+              acceptedLabel.textContent = 'Ответ засчитан';
+
+              const acceptedInput = document.createElement('input');
+              acceptedInput.type = 'checkbox';
+              acceptedInput.checked = item.accepted === true;
+
+              const commentLabel = document.createElement('label');
+              commentLabel.textContent = 'Комментарий проверяющего';
+
+              const commentInput = document.createElement('textarea');
+              commentInput.rows = 3;
+              commentInput.maxLength = 2000;
+              commentInput.value = item.comment || '';
+
+              questionBlock.append(
+                questionHeading,
+                questionText,
+                answerHeading,
+                answerText,
+                acceptedLabel,
+                acceptedInput,
+                commentLabel,
+                commentInput
+              );
+
+              card.appendChild(questionBlock);
+
+              reviews.push({
+                questionId: item.questionId,
+                acceptedInput: acceptedInput,
+                commentInput: commentInput
+              });
+            });
+
+            const reasonHeading = document.createElement('h3');
+            reasonHeading.textContent = 'Причина исправления';
+
+            const reasonInput = document.createElement('textarea');
+            reasonInput.required = true;
+            reasonInput.maxLength = 2000;
+            reasonInput.rows = 4;
+            reasonInput.placeholder =
+              'Обязательно укажите, почему исправляются результаты';
+
+            const saveButton = document.createElement('button');
+            saveButton.type = 'button';
+            saveButton.className = 'primary';
+            saveButton.textContent = 'Сохранить исправления';
+
+            const saveMessage = document.createElement('p');
+
+            card.append(
+              reasonHeading,
+              reasonInput,
+              saveButton,
+              saveMessage
+            );
+
+            resultArea.appendChild(card);
+
+            saveButton.addEventListener('click', async () => {
+              const reason = reasonInput.value.trim();
+
+              if (!reason || reason.length > 2000) {
+                saveMessage.className = 'error';
+                saveMessage.textContent =
+                  'Укажите причину исправления длиной до 2000 символов.';
+                return;
+              }
+
+              const confirmed = confirm(
+                'Сохранить исправленные оценки? Прежние значения будут записаны в историю.'
+              );
+
+              if (!confirmed) {
+                return;
+              }
+
+              saveButton.disabled = true;
+              saveButton.textContent = 'Сохраняем...';
+              saveMessage.textContent = '';
+
+              try {
+                const result = await api('editReviewedResults', {
+                  token: sessionToken,
+                  attemptId: attemptId,
+                  reason: reason,
+                  reviews: reviews.map(item => ({
+                    questionId: item.questionId,
+                    accepted: item.acceptedInput.checked,
+                    comment: item.commentInput.value
+                  }))
+                });
+
+                if (sectionSequence !== examLoadSequence) {
+                  return;
+                }
+
+                saveMessage.className = 'success';
+                saveMessage.textContent =
+                  'Исправления сохранены. Новый письменный балл: ' +
+                  result.writtenScore +
+                  '. Новый итоговый балл: ' +
+                  result.totalScore + '.';
+
+                saveButton.textContent = 'Сохранено';
+
+                oldWritten.textContent =
+                  'Текущий письменный балл: ' +
+                  result.writtenScore;
+
+                oldTotal.textContent =
+                  'Текущий итоговый балл: ' +
+                  result.totalScore;
+
+              } catch (error) {
+                if (sectionSequence !== examLoadSequence) {
+                  return;
+                }
+
+                saveMessage.className = 'error';
+                saveMessage.textContent =
+                  'Не удалось сохранить исправления: ' +
+                  error.message;
+
+                saveButton.disabled = false;
+                saveButton.textContent = 'Сохранить исправления';
+              }
+            });
+
+          } catch (error) {
+            if (sectionSequence !== examLoadSequence) {
+              return;
+            }
+
+            message.className = 'error';
+            message.textContent =
+              'Не удалось загрузить работу: ' + error.message;
+
+          } finally {
+            if (sectionSequence === examLoadSequence) {
+              loadButton.disabled = false;
+              loadButton.textContent = 'Загрузить работу';
+            }
+          }
+        });
+
+        return;
+      }
       
       if (section === 'my_results') {
         $('pageContent').append('Загружаем результаты...');
