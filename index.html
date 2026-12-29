@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101318">
-  <title>ТНТ</title>
+  <title>Тест на Туннелера</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -159,7 +159,7 @@
       box-shadow: none;
     }
 
-    .login-card .secondary hidden {
+    .login-card .secondary[hidden] {
       text-align: center;
     }
 
@@ -736,7 +736,7 @@
 
     let sessionToken = null;
     let dashboardData = null;
-    let InProgress = false;
+    let loginInProgress = false;
     let dashboardLoading = false;
     let activeReviewAttempt = null;
     let reviewListFilter = 'SUBMITTED';
