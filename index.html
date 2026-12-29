@@ -159,6 +159,14 @@
       box-shadow: none;
     }
 
+    .login-card .secondary hidden {
+      text-align: center;
+    }
+
+    .login-card .connection-note {
+      text-align: center;
+    }
+
     /* Кнопки */
 
     .primary {
@@ -724,7 +732,7 @@
 
     let sessionToken = null;
     let dashboardData = null;
-    let loginInProgress = false;
+    let InProgress = false;
     let dashboardLoading = false;
     let activeReviewAttempt = null;
     let reviewListFilter = 'SUBMITTED';
@@ -857,7 +865,7 @@
       $('resetSessionButton').classList.add('hidden');
     }
 
-    function showLogin() {
+    function show() {
       $('appScreen').classList.add('hidden');
       $('loginScreen').classList.remove('hidden');
       $('password').value = '';
